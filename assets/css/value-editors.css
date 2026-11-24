@@ -1,0 +1,181 @@
+/* Visual value editors (assets/js/value-editors.js) - gradient: the builder's Style tab and the blocks' style panel */
+.vzb-gradient {
+	display: grid;
+	gap: 6px;
+	grid-column: 1 / -1;
+	margin-top: 4px;
+	padding: 8px;
+	border: 1px solid var(--vz-c-border, #ddd);
+	border-radius: 6px;
+	font-size: 12px;
+}
+
+.vzb-gradient-head,
+.vzb-gradient-stop,
+.vzb-gradient-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+/* admin input styles would show a hidden custom color */
+.vzb-gradient [hidden] {
+	display: none !important;
+}
+
+/* a stop: the color takes the first line when the panel is narrow, opacity and position wrap below */
+.vzb-gradient-stop select {
+	flex: 1 1 110px;
+}
+
+.vzb-gradient-head select {
+	flex: 0 0 auto;
+	width: auto;
+}
+
+.vzb-gradient-head input[type="range"] {
+	flex: 1 1 auto;
+	min-width: 40px;
+}
+
+.vzb-gradient select {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 26px;
+	font-size: 12px;
+}
+
+.vzb-gradient input[type="color"] {
+	flex: 0 0 26px;
+	width: 26px;
+	height: 26px;
+	padding: 1px;
+}
+
+.vzb-gradient-num {
+	width: 3.4em;
+	-moz-appearance: textfield;
+	min-height: 26px;
+	padding: 2px 4px;
+	font-size: 12px;
+}
+
+.vzb-gradient-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 1px;
+	color: var(--vz-c-muted, #777);
+}
+
+.vzb-gradient-preview {
+	height: 22px;
+	border: 1px solid var(--vz-c-border, #ddd);
+	border-radius: 4px;
+}
+
+.vzb-gradient-remove {
+	flex: 0 0 auto;
+	padding: 0 6px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.vzb-gradient-foot {
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+
+.vzb-gradient-over {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.vzb-gradient-num::-webkit-inner-spin-button,
+.vzb-gradient-num::-webkit-outer-spin-button {
+	margin: 0;
+	-webkit-appearance: none;
+}
+
+/* own look: the builder screen has no WordPress button styles */
+.vzb-gradient .vzb-gradient-add {
+	min-height: 26px;
+	padding: 0 10px;
+	border: 1px solid var(--vz-c-border, #c3c4c7);
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.vzb-gradient .vzb-gradient-add:hover {
+	border-color: var(--vz-c-accent, #2271b1);
+	color: var(--vz-c-accent, #2271b1);
+}
+
+.vzb-gradient input.vzb-gradient-num {
+	width: 3.4em;
+	padding: 0 3px;
+	text-align: right;
+}
+
+/* shadow / transform / transition rows */
+.vzb-ve-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px dashed var(--vz-c-border, #ddd);
+}
+
+.vzb-ve-row:last-of-type {
+	border-bottom: 0;
+}
+
+.vzb-ve-row select {
+	flex: 1 1 110px;
+}
+
+.vzb-ve-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--vz-c-muted, #777);
+	white-space: nowrap;
+}
+
+.vzb-ve-name {
+	font-size: 11px;
+}
+
+.vzb-ve-slider {
+	flex-wrap: nowrap;
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.vzb-ve-slider .vzb-ve-field {
+	flex: 0 0 auto;
+	min-width: 8.5em;
+	justify-content: space-between;
+}
+
+.vzb-ve-slider input[type="range"] {
+	flex: 1 1 auto;
+	min-width: 40px;
+}
+
+.vzb-ve-note {
+	margin: 0;
+	color: var(--vz-c-muted, #777);
+	font-size: 11px;
+}

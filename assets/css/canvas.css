@@ -1,0 +1,220 @@
+/* VARZ Builder canvas helpers - loaded only inside the editor iframe, never on the live site */
+
+/* the wrapper must not change the theme layout */
+[data-vzb-root] {
+	display: contents;
+}
+
+[data-vzb-root]:empty {
+	display: block;
+	min-height: 240px;
+	margin: 24px;
+	border: 2px dashed rgba(127, 127, 127, .5);
+	border-radius: 8px;
+}
+
+[data-vzb-root]:empty::before {
+	content: "Drag elements here or click them in the Add panel";
+	display: block;
+	padding: 100px 20px;
+	text-align: center;
+	opacity: .6;
+	font: 14px/1.4 system-ui, sans-serif;
+}
+
+/* empty containers are invisible otherwise - give them a drop area */
+html:not(.vzb-preview) [data-vzb-root] :is(div, section, article, aside, header, footer, main, nav, figure, form, ul, ol, li, blockquote, td, th):empty {
+	min-height: 48px;
+	outline: 1px dashed rgba(127, 127, 127, .45);
+	outline-offset: -1px;
+}
+
+[data-vzb-root] [contenteditable] {
+	outline: 2px solid #3b82f6 !important;
+	outline-offset: 2px;
+	cursor: text;
+}
+
+html:not(.vzb-preview) [data-vzb-root] * {
+	cursor: default;
+}
+
+html:not(.vzb-preview) [data-vzb-root] [contenteditable],
+html:not(.vzb-preview) [data-vzb-root] [contenteditable] * {
+	cursor: text;
+}
+
+/* the VARZ theme's sticky header rows scroll away while editing: the outlines of the page's elements are drawn
+   above everything, so an element passing under a sticky row would show its outline over the header */
+#masthead > .header-row {
+	position: relative !important;
+	top: auto !important;
+}
+
+/* the header's dropdown menus stay closed: the outlines of the page's elements would show through them */
+#masthead .sub-menu,
+#masthead .children,
+#masthead .varz-dropdown {
+	display: none !important;
+}
+
+/* overlay */
+#vzb-ui {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2147483000;
+	font: 11px/1 system-ui, -apple-system, sans-serif;
+}
+
+#vzb-ui > div {
+	position: fixed;
+	top: 0;
+	left: 0;
+	display: none;
+	box-sizing: border-box;
+}
+
+.vzb-ui-hover {
+	outline: 1px dashed #3b82f6;
+	outline-offset: -1px;
+}
+
+.vzb-ui-tag {
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	padding: 2px 4px;
+	background: #3b82f6;
+	color: #fff;
+	white-space: nowrap;
+}
+
+.vzb-ui-sel {
+	outline: 2px solid #f14836;
+	outline-offset: -1px;
+}
+
+.vzb-ui-bar {
+	position: absolute;
+	left: -1px;
+	bottom: 100%;
+	display: flex;
+	align-items: stretch;
+	background: #f14836;
+	color: #fff;
+	pointer-events: auto;
+	white-space: nowrap;
+	border-radius: 3px 3px 0 0;
+}
+
+.vzb-ui-sel.is-inside .vzb-ui-bar {
+	bottom: auto;
+	top: 0;
+	border-radius: 0 0 3px 0;
+}
+
+.vzb-ui-name {
+	padding: 5px 6px;
+	font-weight: 600;
+}
+
+.vzb-ui-bar button,
+.vzb-ui-drag {
+	all: unset;
+	box-sizing: border-box;
+	padding: 4px 6px;
+	cursor: pointer;
+	font: 12px/1 system-ui, sans-serif;
+	color: #fff;
+}
+
+.vzb-ui-drag {
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+
+html.vzb-dragging,
+html.vzb-dragging * {
+	cursor: grabbing !important;
+	user-select: none !important;
+}
+
+.vzb-ui-bar button:hover,
+.vzb-ui-drag:hover {
+	background: rgba(0, 0, 0, .25);
+}
+
+.vzb-ui-drop {
+	background: #8b5cf6;
+	border-radius: 2px;
+}
+
+.vzb-ui-drop.is-inside {
+	background: rgba(139, 92, 246, .12);
+	outline: 2px solid #8b5cf6;
+	outline-offset: -2px;
+}
+
+.vzb-preview #vzb-ui {
+	display: none;
+}
+
+/* extra (Ctrl/Cmd+click) selection */
+#vzb-ui > .vzb-ui-multi {
+	display: block;
+}
+
+.vzb-ui-multi > div {
+	position: fixed;
+	top: 0;
+	left: 0;
+	display: none;
+	box-sizing: border-box;
+	outline: 2px dashed #f14836;
+	outline-offset: -1px;
+	background: rgba(241, 72, 54, .06);
+}
+
+/* toolbar icons */
+#vzb-ui .vzb-i {
+	display: block;
+	width: 14px;
+	height: 14px;
+	fill: currentColor;
+	pointer-events: none;
+}
+
+.vzb-ui-bar button,
+.vzb-ui-drag {
+	display: grid;
+	place-items: center;
+	padding: 3px 5px;
+}
+
+/* dynamic elements (posts): the server preview inside is not editable - clicks select the element itself */
+[data-varz-posts] {
+	min-height: 80px;
+}
+
+[data-vzb-preview] {
+	pointer-events: none;
+}
+
+[data-varz-posts]:not(:has([data-vzb-preview]))::before {
+	content: "Posts";
+	display: grid;
+	place-items: center;
+	min-height: 80px;
+	border: 1px dashed rgba(127, 127, 127, .5);
+	border-radius: 8px;
+	color: rgba(127, 127, 127, .9);
+	font: 600 13px/1.4 system-ui, sans-serif;
+}
+
+/* elements with display conditions */
+[data-varz-show] {
+	outline: 1px dashed rgba(241, 72, 54, .6);
+	outline-offset: 2px;
+}

@@ -1,0 +1,158 @@
+/* "VARZ content" block in the block editor canvas: preview of the markup + edit button */
+.varz-content-block {
+	position: relative;
+}
+
+.varz-content-block__preview {
+	pointer-events: none;
+}
+
+.varz-content-block:not(.is-selected):hover {
+	outline: 1px dashed currentColor;
+	outline-offset: 2px;
+}
+
+.varz-content-block__edit.components-button {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 2;
+}
+
+/*
+ * VARZ blocks in the editor canvas: the editor centers every block and caps its width (.wp-block),
+ * which the front end does not do - a heading in a VARZ column was centered only here.
+ * Inside VARZ blocks the blocks flow as on the page; VARZ blocks keep their own width / margin variables
+ * (the editor rules are more specific than VARZ's [style*="--maw:"] selectors, so they are re-applied).
+ */
+.editor-styles-wrapper [data-type^="varz/"] > .wp-block:not([data-type^="varz/"]) {
+	max-width: none;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+.editor-styles-wrapper .wp-block[data-type^="varz/"] {
+	max-width: none;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+.editor-styles-wrapper .wp-block[data-type^="varz/"][style*="--maw:"] {
+	max-width: var(--maw);
+}
+
+.editor-styles-wrapper .wp-block[data-type^="varz/"][style*="--m:"] {
+	margin: var(--m);
+}
+
+.editor-styles-wrapper .wp-block[data-type^="varz/"][style*="--mis:"] {
+	margin-inline-start: var(--mis);
+}
+
+.editor-styles-wrapper .wp-block[data-type^="varz/"][style*="--w:"] {
+	width: var(--w);
+}
+
+/*
+ * Vertical margins as on the page: the editor gives every block 28px (html :where(.wp-block)); this rule has the
+ * same specificity and comes later, so VARZ spacing variables - with breakpoints - still win over it.
+ */
+html :where(.editor-styles-wrapper .wp-block[data-type^="varz/"]) {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+/* headings and text keep the framework's spacing below (h1-h6, p: 1em) */
+html :where(.editor-styles-wrapper .wp-block[data-type="varz/heading"], .editor-styles-wrapper .wp-block[data-type="varz/text"]) {
+	margin-bottom: 1em;
+}
+
+/* top level VARZ blocks follow the content column like on the page (wide / full sections set --w) */
+.editor-styles-wrapper > .is-root-container > .wp-block[data-type^="varz/"]:not([style*="--w:"]) {
+	max-width: var(--vz-content-maw, 760px);
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* ... and a narrower own max width (a container) still applies inside the column */
+.editor-styles-wrapper > .is-root-container > .wp-block[data-type^="varz/"][style*="--maw:"]:not([style*="--w:"]):not([style*="--maw:none"]) {
+	max-width: min(var(--vz-content-maw, 760px), var(--maw));
+}
+
+/* VARZ tabs: only the tab chosen in the tab list is shown (the panels' own styles hide them until .vz) */
+.editor-styles-wrapper .wp-block[data-type="varz/tab"] {
+	display: none !important;
+}
+
+.editor-styles-wrapper .wp-block[data-type="varz/tab"].is-varz-shown {
+	display: block !important;
+}
+
+.editor-styles-wrapper [data-type="varz/tabs"] [role="tablist"] > div {
+	cursor: pointer;
+}
+
+.editor-styles-wrapper .varz-tabs-add.components-button {
+	align-self: center;
+	color: inherit;
+}
+
+/* VARZ accordion: item content is always visible while editing */
+.editor-styles-wrapper [data-varz-panel] {
+	display: block !important;
+}
+
+/* VARZ slider: slides scroll sideways in the editor too; arrows scroll the track, controls are previews */
+.editor-styles-wrapper .varz-slider-wrap {
+	position: relative;
+}
+
+.editor-styles-wrapper .varz-slider-arrow {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	z-index: 2;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, .45);
+	color: #fff;
+	font-size: 28px;
+	line-height: 1;
+	transform: translateY(-50%);
+	cursor: pointer;
+}
+
+.editor-styles-wrapper .varz-slider-arrow.is-next {
+	right: 12px;
+	left: auto;
+}
+
+.editor-styles-wrapper .varz-slider-bar {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.editor-styles-wrapper .varz-slider-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--vz-c-border, #ddd);
+}
+
+.editor-styles-wrapper .varz-slider-dot.is-active {
+	background: var(--vz-c-accent, #f14836);
+}
+
+.editor-styles-wrapper .varz-slider-play {
+	font-size: 11px;
+	opacity: .7;
+}

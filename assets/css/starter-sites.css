@@ -1,0 +1,239 @@
+/* VARZ > Starter sites (includes/starter/admin.php, assets/js/starter-sites.js) */
+
+.varz-starters-intro {
+	max-width: 760px;
+}
+
+.varz-starters-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 20px;
+	margin: 12px 0 28px;
+}
+
+.varz-starters-card {
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.varz-starters-shot {
+	aspect-ratio: 4 / 3;
+	background: #f0f0f1;
+}
+
+.varz-starters-shot img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+
+.varz-starters-card-body {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	padding: 4px 16px 12px;
+}
+
+.varz-starters-card-body h3 {
+	margin: 12px 0 4px;
+}
+
+.varz-starters-card-body .varz-starters-actions {
+	margin-top: auto;
+}
+
+.varz-starters-tags {
+	color: #646970;
+	font-size: 12px;
+}
+
+.varz-starters-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.varz-starters-upload,
+.varz-starters-panel,
+.varz-starters-last {
+	max-width: 760px;
+	padding: 4px 20px 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+}
+
+.varz-starters-last {
+	margin: 16px 0;
+	border-inline-start: 4px solid #dba617;
+}
+
+.varz-starters-upload input[type="file"] {
+	margin-inline-end: 8px;
+}
+
+.varz-starters-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 28px;
+	margin: 20px 0;
+	padding: 0;
+	list-style: none;
+	color: #646970;
+}
+
+.varz-starters-steps li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+}
+
+.varz-starters-steps span {
+	display: inline-grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.varz-starters-steps .is-current {
+	color: #1d2327;
+	font-weight: 600;
+}
+
+.varz-starters-steps .is-current span,
+.varz-starters-steps .is-done span {
+	border-color: #2271b1;
+	background: #2271b1;
+	color: #fff;
+}
+
+.varz-starters-parts {
+	display: grid;
+	gap: 10px;
+}
+
+.varz-starters-parts label {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 2px 8px;
+	align-items: start;
+}
+
+.varz-starters-parts input {
+	margin-top: 2px;
+}
+
+.varz-starters-parts span {
+	grid-column: 2;
+	color: #646970;
+}
+
+.varz-starters-progress {
+	max-width: 760px;
+}
+
+.varz-starters-progress-label {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.varz-starters-bar {
+	height: 10px;
+	background: #dcdcde;
+	border-radius: 5px;
+	overflow: hidden;
+}
+
+.varz-starters-bar span {
+	display: block;
+	height: 100%;
+	background: #2271b1;
+	transition: width .3s;
+}
+
+.varz-starters-log {
+	list-style: disc;
+	padding-inline-start: 20px;
+	color: #646970;
+}
+
+.varz-starters-designs {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	gap: 10px;
+}
+
+.varz-starters-designs.is-off {
+	opacity: .45;
+	pointer-events: none;
+}
+
+.varz-starters-design {
+	position: relative;
+	display: grid;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.varz-starters-design:has(input:checked) {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}
+
+.varz-starters-design input {
+	position: absolute;
+	opacity: 0;
+}
+
+.varz-starters-design:has(input:focus-visible) {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.varz-starters-design strong {
+	font-size: 15px;
+}
+
+.varz-starters-design .description {
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.varz-starters-swatches {
+	display: flex;
+	gap: 4px;
+}
+
+.varz-starters-swatches span {
+	width: 18px;
+	height: 18px;
+	border: 1px solid rgba(0, 0, 0, .12);
+	border-radius: 50%;
+}
+
+.varz-starters-variants {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 12px;
+}
+
+.varz-starters-variants .button[aria-pressed="true"] {
+	border-color: #2271b1;
+	background: #2271b1;
+	color: #fff;
+}

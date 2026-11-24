@@ -1,0 +1,55 @@
+/* Display conditions (assets/js/conditions.js): the sidebar panel and the badge on blocks in the canvas */
+
+.varz-conditions-rule {
+	display: grid;
+	gap: 10px;
+	margin: 0 0 12px;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.varz-conditions-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.varz-conditions-checks {
+	display: grid;
+	gap: 6px;
+}
+
+.varz-conditions-checks.is-inline {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+}
+
+.varz-conditions .components-base-control + .components-base-control {
+	margin-top: 10px;
+}
+
+/* canvas: blocks with conditions */
+[data-varz-conditions] {
+	outline: 1px dashed rgba(241, 72, 54, .6);
+	outline-offset: 2px;
+}
+
+[data-varz-conditions]::before {
+	content: attr(data-varz-conditions);
+	position: absolute;
+	z-index: 20;
+	transform: translateY(-120%);
+	max-width: 90%;
+	overflow: hidden;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #f14836;
+	color: #fff;
+	font: 600 11px/1.6 system-ui, sans-serif;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	pointer-events: none;
+}
