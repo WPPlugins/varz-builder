@@ -4,7 +4,7 @@ Tags: page builder, visual editor, css framework, varz
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -103,6 +103,9 @@ The plugin connects to these services only when a user acts on the matching feat
 6. VARZ blocks in the block editor with their own style panel - and the full builder one click away.
 
 == Changelog ==
+
+= 1.0.1 =
+* Classic editor: an "Edit with VARZ" button in the title line, next to "Add New".
 
 = 1.0.0 =
 * Initial release.

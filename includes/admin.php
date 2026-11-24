@@ -43,7 +43,23 @@ add_action( 'enqueue_block_editor_assets', function () {
 	] );
 } );
 
-//classic editor
+//classic editor - a button in the title line, next to "Add New" (assets/js/classic-editor.js)
+add_action( 'admin_enqueue_scripts', function ( $hook ) {
+	if ( 'post.php' !== $hook && 'post-new.php' !== $hook ) {
+		return;
+	}
+	$post = get_post();
+	if ( ! $post || use_block_editor_for_post( $post ) || ! varz_builder_user_can_edit( $post ) ) {
+		return;
+	}
+	wp_enqueue_script( 'varz-builder-classic-editor', VARZ_BUILDER_URL . 'assets/js/classic-editor.js', [], VARZ_BUILDER_VERSION, true );
+	wp_localize_script( 'varz-builder-classic-editor', 'varzBuilderClassic', [
+		'url'   => varz_builder_editor_url( $post ),
+		'label' => __( 'Edit with VARZ', 'varz-builder' ),
+	] );
+} );
+
+//classic editor - and in the Publish box
 add_action( 'post_submitbox_misc_actions', function ( WP_Post $post ) {
 	if ( ! varz_builder_user_can_edit( $post ) ) {
 		return;
