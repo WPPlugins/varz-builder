@@ -202,6 +202,13 @@ html.vzb-dragging * {
 	pointer-events: none;
 }
 
+/* embeds (videos, maps): a click on them would go to the embedded page - it selects the element instead */
+iframe,
+embed,
+object {
+	pointer-events: none;
+}
+
 [data-varz-posts]:not(:has([data-vzb-preview]))::before {
 	content: "Posts";
 	display: grid;

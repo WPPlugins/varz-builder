@@ -104,7 +104,6 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		'saveAs'     => $save_as,
 		// blocks from the block editor, by marker number - kept as they are when unchanged
 		'rawBlocks'  => (object) $editable['raw'],
-		'pageHtml'   => $page_html,
 		'converted'  => (bool) $editable['converted'],
 		'postId'     => $post->ID,
 		'title'      => 'auto-draft' === $post->post_status ? '' : $post->post_title,
@@ -140,4 +139,7 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		'formRecipients' => array_map( fn( $r ) => [ 'key' => $r['key'], 'label' => $r['label'] ? $r['label'] : $r['key'] ], varz_builder_forms_settings()['recipients'] ),
 		'formsUrl'       => admin_url( 'admin.php?page=varz-builder' ),
 	] );
+	// the markup as JSON: wp_localize_script() decodes HTML entities in its strings - the text "&lt;p&gt;" of a
+	// code sample would become a real <p> element.
+	wp_add_inline_script( 'varz-builder-editor', 'varzBuilderConfig.pageHtml = ' . wp_json_encode( $page_html ) . ';', 'before' );
 }

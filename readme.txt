@@ -2,9 +2,9 @@
 Contributors: exstheme
 Tags: page builder, visual editor, css framework, varz
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.1
+Stable tag: 1.0.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -91,6 +91,7 @@ The plugin connects to these services only when a user acts on the matching feat
 
 * **VARZ starter sites (cdn.varz.dev)** - the list of starter sites and their packages for **VARZ > Starter sites**. The list ([index.json](https://cdn.varz.dev/demos/index.json)) and its screenshots are requested when an administrator clicks **Show starter sites** on **VARZ > Starter sites** (remembered in that browser afterwards); a package (a zip file with pages, settings and images) is downloaded when the administrator imports that starter site. No personal data is sent - only the request itself (WordPress adds the site address to the User-Agent header of server requests). Packages can also be uploaded from a file, without the service. [Terms of use](https://varz.dev/terms/), [privacy policy](https://varz.dev/privacy/).
 * **WordPress.org plugin directory (api.wordpress.org, downloads.wordpress.org)** - when an administrator imports a starter site that uses plugins and keeps **Install the plugins** on, those plugins are looked up and installed from WordPress.org, as on the **Plugins > Add New** screen. [Privacy policy](https://wordpress.org/about/privacy/).
+* **YouTube (youtube-nocookie.com, i.ytimg.com) and Vimeo (player.vimeo.com)** - only on pages where a user adds a video element with a YouTube or Vimeo link. A **Video embed** loads the player when the page opens; a **Video (click to play)** loads it when a visitor clicks the video, and its cover image is loaded from i.ytimg.com when the YouTube thumbnail is chosen as the cover. Visitors' browsers then contact the video service (their IP address and browser details reach it). YouTube: [terms](https://www.youtube.com/t/terms), [privacy](https://policies.google.com/privacy). Vimeo: [terms](https://vimeo.com/terms), [privacy](https://vimeo.com/privacy).
 * **Bunny Fonts (fonts.bunny.net) or Google Fonts (fonts.googleapis.com, fonts.gstatic.com)** - only with a theme other than VARZ, and only when web fonts are chosen in the design tokens: the font stylesheet is loaded on the site's pages, so visitors' browsers request the fonts from the chosen service (their IP address and browser details reach it). With the VARZ theme the fonts are self-hosted and no request is made. Bunny Fonts: [terms](https://bunny.net/tos/), [privacy](https://bunny.net/privacy/). Google Fonts: [terms](https://developers.google.com/terms), [privacy](https://policies.google.com/privacy).
 
 == Screenshots ==
@@ -103,6 +104,16 @@ The plugin connects to these services only when a user acts on the matching feat
 6. VARZ blocks in the block editor with their own style panel - and the full builder one click away.
 
 == Changelog ==
+
+= 1.0.3 =
+* **New: a Video section for both video elements.** Select a **Video embed** or a **Video (click to play)** on the page and the Element tab opens with its settings first: paste the video link in the form you copied it - a YouTube watch link, youtu.be, Shorts or a live link, with a start time (`?t=1m30s`), or a Vimeo link - and the builder writes the player address itself (YouTube's privacy-enhanced youtube-nocookie.com player for embeds). Also there: the video title for screen readers, the cover image of click-to-play videos (the YouTube thumbnail in one click, the Media Library or any address), the shape (16:9, 4:3, 1:1 or 9:16 - a Shorts link picks 9:16 itself) and a button that turns one kind into the other, keeping the link, title and shape.
+* **Fix: embedded videos and maps can be selected on the page.** A click on a video or map in the builder canvas went to the embedded page (YouTube started playing), so the element could not be selected, moved or deleted there. A click now selects it; on the site the embeds work as before.
+* **Fix: code samples stay code.** Opening a page in the builder turned escaped text into markup - a code sample showing `&lt;h3&gt;` became a real heading, and saving the page stored it so. The page now reaches the builder unchanged. Pages saved with an earlier version keep the decoded markup: correct such samples once.
+* **Fix: readable fields in the Customizer and on the Widgets screen.** With a classic theme other than VARZ, the framework's reset reached WordPress's own fields on these two screens (they draw their block editor in the admin page itself), and on systems in dark mode text areas became dark on dark. The framework is no longer loaded on these two screens.
+* Tested up to WordPress 7.2.
+
+= 1.0.2 =
+* Online builder: the word "null" no longer shows in the Element tab.
 
 = 1.0.1 =
 * Classic editor: an "Edit with VARZ" button in the title line, next to "Add New".

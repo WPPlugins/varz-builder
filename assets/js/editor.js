@@ -3586,6 +3586,203 @@
 		], true, 'publish' );
 	}
 
+	/* Videos: "Video embed" (an iframe, usually in a 16/9 box) and "Video (click to play)" (a[data-varz-video]) */
+
+	/** A YouTube / Vimeo / video file address in any form -> its parts (the same rules as varz.media.parse) */
+	function videoInfo( raw ) {
+		var u;
+		try {
+			u = new URL( String( raw || '' ).trim(), document.baseURI );
+		} catch ( e ) {
+			return null;
+		}
+		if ( ! /^https?:$/.test( u.protocol ) ) {
+			return null;
+		}
+		var host = u.hostname.replace( /^(www|m)\./, '' );
+		var id = '';
+		if ( host === 'youtu.be' ) {
+			id = u.pathname.slice( 1 ).split( '/' )[ 0 ];
+		} else if ( /^(youtube\.com|youtube-nocookie\.com)$/.test( host ) ) {
+			id = u.searchParams.get( 'v' ) || ( u.pathname.match( /^\/(?:embed|shorts|live)\/([^/?#]+)/ ) || [] )[ 1 ] || '';
+		}
+		if ( id && /^[\w-]{6,}$/.test( id ) ) {
+			var t = ( u.searchParams.get( 't' ) || u.searchParams.get( 'start' ) || '' ).match( /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/ );
+			return { type: 'youtube', id: id, start: t ? ( +( t[ 1 ] || 0 ) * 3600 ) + ( +( t[ 2 ] || 0 ) * 60 ) + +( t[ 3 ] || 0 ) : 0, tall: /^\/shorts\//.test( u.pathname ) };
+		}
+		if ( /^(player\.)?vimeo\.com$/.test( host ) ) {
+			var v = u.pathname.match( /^\/(?:video\/)?(\d+)(?:\/([\da-f]+))?/ );
+			if ( v ) {
+				return { type: 'vimeo', id: v[ 1 ], hash: v[ 2 ] || u.searchParams.get( 'h' ) || '' };
+			}
+		}
+		if ( /\.(mp4|webm|ogv|mov)$/i.test( u.pathname ) ) {
+			return { type: 'file', url: u.href };
+		}
+		return null;
+	}
+
+	/** the address people copy (shown in the field, used by click to play) */
+	function videoPageUrl( v ) {
+		if ( v.type === 'youtube' ) {
+			return 'https://www.youtube.com/watch?v=' + v.id + ( v.start ? '&t=' + v.start + 's' : '' );
+		}
+		return v.type === 'vimeo' ? 'https://vimeo.com/' + v.id + ( v.hash ? '/' + v.hash : '' ) : v.url;
+	}
+
+	/** the player address for an iframe (privacy-enhanced YouTube) */
+	function videoEmbedUrl( v ) {
+		if ( v.type === 'youtube' ) {
+			return 'https://www.youtube-nocookie.com/embed/' + v.id + '?enablejsapi=1' + ( v.start ? '&start=' + v.start : '' );
+		}
+		return v.type === 'vimeo' ? 'https://player.vimeo.com/video/' + v.id + ( v.hash ? '?h=' + v.hash : '' ) : '';
+	}
+
+	/** the video the selected element belongs to: { kind: 'click', link } | { kind: 'embed', frame, box } | null */
+	function videoOf( el ) {
+		var link = el.closest && el.closest( 'a[data-varz-video]' );
+		if ( link && inRoot( link ) ) {
+			return { kind: 'click', link: link, box: link };
+		}
+		var isPlayer = function ( n ) {
+			return n && n.localName === 'iframe' && !! videoInfo( n.getAttribute( 'src' ) );
+		};
+		if ( isPlayer( el ) ) {
+			var parent = el.parentElement;
+			return { kind: 'embed', frame: el, box: parent && parent !== S.root && parent.children.length === 1 ? parent : el };
+		}
+		if ( el.children && el.children.length === 1 && isPlayer( el.firstElementChild ) ) {
+			return { kind: 'embed', frame: el.firstElementChild, box: el };
+		}
+		return null;
+	}
+
+	function videoSection( el ) {
+		var vid = videoOf( el );
+		if ( ! vid ) {
+			return null;
+		}
+		var click = vid.kind === 'click';
+		var img = click ? vid.link.querySelector( 'img' ) : null;
+		var now = videoInfo( click ? vid.link.getAttribute( 'href' ) : vid.frame.getAttribute( 'src' ) );
+		var hint = h( 'p', { class: 'vzb-help' } );
+		var say = function ( text, bad ) {
+			hint.textContent = text;
+			hint.style.color = bad ? '#e5484d' : '';
+		};
+		var field = function ( label, control, extra ) {
+			return h( 'div', { class: 'vzb-field' }, [ fieldLabel( label, control ), h( 'div', { class: 'vzb-input' }, [ control, extra || null ] ) ] );
+		};
+
+		// the address: any form people copy; the embed gets the player address
+		var url = h( 'input', { type: 'url', value: now ? videoPageUrl( now ) : ( click ? vid.link.getAttribute( 'href' ) : vid.frame.getAttribute( 'src' ) ) || '', placeholder: 'https://www.youtube.com/watch?v=…', autocomplete: 'off', spellcheck: 'false' } );
+		url.addEventListener( 'change', function () {
+			var v = videoInfo( url.value );
+			if ( ! v ) {
+				say( __( 'Paste a YouTube or Vimeo link (or a video file address).', 'varz-builder' ), true );
+				return;
+			}
+			if ( ! click && v.type === 'file' ) {
+				say( __( 'A video file plays in "Video (click to play)" - switch the element below.', 'varz-builder' ), true );
+				return;
+			}
+			if ( click ) {
+				vid.link.setAttribute( 'href', v.type === 'file' ? v.url : videoPageUrl( v ) );
+			} else {
+				vid.frame.setAttribute( 'src', videoEmbedUrl( v ) );
+			}
+			if ( v.tall ) {
+				setDeclaration( vid.box, '--ar', '9/16' );
+			}
+			commit();
+			renderElement();
+		} );
+		url.addEventListener( 'focus', function () {
+			url.select();
+		} );
+
+		// the title: the player's accessible name (embed) / the cover's alt text (click to play)
+		var titled = click ? img : vid.frame;
+		var title = h( 'input', { type: 'text', value: titled ? titled.getAttribute( click ? 'alt' : 'title' ) || '' : '' } );
+		title.addEventListener( 'change', function () {
+			if ( titled ) {
+				titled.setAttribute( click ? 'alt' : 'title', title.value.trim() );
+				commit();
+			}
+		} );
+
+		var rows = [ field( __( 'Video link', 'varz-builder' ), url ), hint, field( __( 'Title', 'varz-builder' ), title ) ];
+		say( click ? __( 'YouTube (also youtu.be, Shorts, a start time), Vimeo, or a video file.', 'varz-builder' ) : __( 'YouTube (also youtu.be, Shorts, a start time) or Vimeo.', 'varz-builder' ), false );
+
+		// click to play: the cover image
+		if ( click && img ) {
+			var poster = h( 'input', { type: 'text', value: img.getAttribute( 'src' ) || '', spellcheck: 'false' } );
+			var setPoster = function ( src ) {
+				img.setAttribute( 'src', src );
+				img.removeAttribute( 'srcset' );
+				img.removeAttribute( 'sizes' );
+				commit();
+				renderElement();
+			};
+			poster.addEventListener( 'change', function () {
+				setPoster( poster.value.trim() );
+			} );
+			var buttons = [];
+			if ( now && now.type === 'youtube' ) {
+				buttons.push( h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+					setPoster( 'https://i.ytimg.com/vi/' + now.id + '/hqdefault.jpg' );
+				} }, __( 'Use the YouTube thumbnail', 'varz-builder' ) ) );
+			}
+			if ( window.wp && wp.media ) {
+				buttons.push( h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+					pickMedia( function ( src ) {
+						setPoster( src );
+					} );
+				} }, __( 'Choose image', 'varz-builder' ) ) );
+			}
+			rows.push( field( __( 'Cover image', 'varz-builder' ), poster ), h( 'div', { class: 'vzb-btns' }, buttons ) );
+		}
+
+		// the shape
+		var ratio = h( 'select', null, [ [ '', __( 'As set in Style', 'varz-builder' ) ], [ '16/9', '16:9' ], [ '4/3', '4:3' ], [ '1/1', '1:1' ], [ '9/16', __( '9:16 (Shorts, Reels)', 'varz-builder' ) ] ].map( function ( o ) {
+			return h( 'option', { value: o[ 0 ] }, o[ 1 ] );
+		} ) );
+		var arNow = ( SA.toMap( SA.parse( vid.box.getAttribute( 'style' ) ) )[ '--ar' ] || '' ).replace( /\s/g, '' );
+		ratio.value = [ '16/9', '4/3', '1/1', '9/16' ].indexOf( arNow ) > -1 ? arNow : '';
+		ratio.addEventListener( 'change', function () {
+			if ( ratio.value ) {
+				setDeclaration( vid.box, '--ar', ratio.value );
+				commit();
+			}
+		} );
+		rows.push( field( __( 'Shape', 'varz-builder' ), ratio ) );
+
+		// one kind into the other: the link, title and shape go along
+		rows.push( h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+			var v = videoInfo( click ? vid.link.getAttribute( 'href' ) : vid.frame.getAttribute( 'src' ) );
+			if ( ! v || ( click && v.type === 'file' ) ) {
+				say( __( 'Set a YouTube or Vimeo link first.', 'varz-builder' ), true );
+				return;
+			}
+			var name = title.value.trim() || __( 'Video', 'varz-builder' );
+			var html = click
+				? '<div style="--pos:relative;--ar:16/9;"><iframe src="' + videoEmbedUrl( v ) + '" title="" style="--pos:absolute;--t:0;--l:0;--w:100%;--h:100%;--bw:0;" allowfullscreen loading="lazy"></iframe></div>'
+				: VZB.components.video.html( { url: videoPageUrl( v ), poster: v.type === 'youtube' ? 'https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg' : String( cfg.varzJs || '' ).replace( /vendor\/varz\.js.*$/, 'img/placeholder.svg' ), title: '' } );
+			var next = parseNodes( html )[ 0 ];
+			var inner = click ? next.querySelector( 'iframe' ) : next.querySelector( 'img' );
+			inner.setAttribute( click ? 'title' : 'alt', name );
+			var ar = SA.toMap( SA.parse( vid.box.getAttribute( 'style' ) ) )[ '--ar' ];
+			if ( ar ) {
+				setDeclaration( next, '--ar', ar );
+			}
+			vid.box.replaceWith( next );
+			select( next );
+			commit();
+		} }, click ? __( 'Switch to Video embed', 'varz-builder' ) : __( 'Switch to Video (click to play)', 'varz-builder' ) ) ) );
+
+		return section( click ? __( 'Video (click to play)', 'varz-builder' ) : __( 'Video embed', 'varz-builder' ), rows, true, 'smart-display' );
+	}
+
 	/* Display conditions: data-varz-show (the rule types: VZB.conditions, assets/js/conditions.js) */
 
 	function conditionsSection( el ) {
@@ -3787,7 +3984,12 @@
 		if ( tag === 'img' ) {
 			general.push( attrField( el, 'alt', 'alt', { keepEmpty: true } ) );
 		}
-		panel.append( section( __( 'Element', 'varz-builder' ), general, true, 'code' ) );
+		// a video (or a part of one): its link, title, cover and shape first
+		var videoPanel = videoSection( el );
+		if ( videoPanel ) {
+			panel.append( videoPanel );
+		}
+		panel.append( section( __( 'Element', 'varz-builder' ), general, ! videoPanel, 'code' ) );
 
 		// dynamic: the posts element's settings (its wrapper styles: the Style panel)
 		if ( el.hasAttribute( 'data-varz-posts' ) ) {
@@ -3801,7 +4003,11 @@
 			}
 		}
 		// display conditions (includes/conditions.php) - decided on the server, always shown here
-		panel.append( conditionsSection( el ) );
+		// none in the online builder (no WordPress): append( null ) would print "null"
+		var conditions = conditionsSection( el );
+		if ( conditions ) {
+			panel.append( conditions );
+		}
 
 		//VARZ interactions (varz.js): a simple model over the data-vz-* attributes, raw fields under Advanced
 		panel.append( interactionSection( el ) );

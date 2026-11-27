@@ -73,6 +73,12 @@ add_action( 'enqueue_block_assets', function () {
 	if ( ! is_admin() || current_theme_supports( 'varz' ) ) {
 		return;
 	}
+	// the Customizer and the Widgets screen draw their block editor in the admin page itself, not in a canvas
+	// frame: the framework's reset would restyle WordPress's own fields there (text areas, selects ...)
+	global $pagenow;
+	if ( in_array( $pagenow, [ 'customize.php', 'widgets.php' ], true ) ) {
+		return;
+	}
 	varz_builder_register_varz_assets();
 	wp_enqueue_style( 'varz' );
 	if ( varz_builder_settings()['tokens'] ) {
