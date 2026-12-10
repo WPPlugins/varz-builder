@@ -722,6 +722,7 @@
 			'<div class="vzb-ui-hover"><span class="vzb-ui-tag"></span></div>' +
 			'<div class="vzb-ui-sel"><div class="vzb-ui-bar">' +
 				'<span class="vzb-ui-name"></span>' +
+				( window.wp && wp.media ? '<button type="button" data-act="media" class="vzb-ui-media" title="' + attr( __( 'Replace image (double-click)', 'varz-builder' ) ) + '">' + VZB.iconHtml( 'image' ) + '</button>' : '' ) +
 				'<button type="button" data-act="parent" title="' + attr( __( 'Select parent (Esc)', 'varz-builder' ) ) + '">' + VZB.iconHtml( 'select-parent' ) + '</button>' +
 				'<button type="button" data-act="up" title="' + attr( __( 'Move up', 'varz-builder' ) ) + '">' + VZB.iconHtml( 'arrow-upward' ) + '</button>' +
 				'<button type="button" data-act="down" title="' + attr( __( 'Move down', 'varz-builder' ) ) + '">' + VZB.iconHtml( 'arrow-downward' ) + '</button>' +
@@ -733,8 +734,16 @@
 			'<div class="vzb-ui-multi"></div>';
 		//outside of body: not affected by body transforms, never part of the content
 		S.doc.documentElement.appendChild( S.ui );
+		uiScale();
 		S.ui.querySelector( '.vzb-ui-drag' ).addEventListener( 'pointerdown', startMoveDrag );
 		requestAnimationFrame( tick );
+	}
+
+	/** the selection toolbar keeps its real size when the canvas is scaled down to fit */
+	function uiScale() {
+		if ( S.ui ) {
+			S.ui.style.setProperty( '--vzb-ui-k', String( 1 / ( S.scale || 1 ) ) );
+		}
 	}
 
 	function placeBox( box, el ) {
@@ -760,7 +769,7 @@
 		var sel = S.ui.children[ 1 ];
 		var r = placeBox( sel, S.editing ? null : S.selected );
 		if ( r ) {
-			sel.classList.toggle( 'is-inside', r.top < 30 );
+			sel.classList.toggle( 'is-inside', r.top < 34 / ( S.scale || 1 ) );
 		}
 		var multi = S.ui.children[ 3 ];
 		var extra = Array.from( S.multi );
@@ -877,6 +886,11 @@
 		if ( inRoot( el ) ) {
 			e.preventDefault();
 			e.stopPropagation();
+			if ( el.tagName === 'IMG' && window.wp && wp.media ) {
+				select( el );
+				replaceImage( el );
+				return;
+			}
 			startEdit( el );
 		}
 	}
@@ -917,6 +931,10 @@
 		if ( ! silent ) {
 			commit();
 		}
+		// the Element tab's content field shows the text typed on the canvas
+		if ( el === S.selected && $( '#vzb-content' ) ) {
+			renderElement();
+		}
 	}
 
 	function onEditPaste( e ) {
@@ -941,6 +959,7 @@
 		revealForSelection( el );
 		if ( el ) {
 			S.ui.children[ 1 ].querySelector( '.vzb-ui-name' ).textContent = label( el );
+			S.ui.children[ 1 ].classList.toggle( 'is-img', el.tagName === 'IMG' );
 		}
 		renderPanels();
 		highlightTreeSelected();
@@ -1078,6 +1097,11 @@
 			return;
 		}
 		switch ( act ) {
+			case 'media':
+				if ( el.tagName === 'IMG' ) {
+					replaceImage( el );
+				}
+				break;
 			case 'parent':
 				if ( el.parentElement !== S.root ) {
 					select( el.parentElement );
@@ -1674,6 +1698,8 @@
 		S.frame.style.width = width + 'px';
 		S.frame.style.height = ( availH / scale ) + 'px';
 		S.frame.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+		S.scale = scale;
+		uiScale();
 		device.style.width = ( width * scale ) + 'px';
 		device.style.height = availH + 'px';
 		device.title = bp.title + ' ' + bp.hint + ' · ' + width + 'px' + ( scale < 1 ? ' ' + sprintf( /* translators: %d: zoom percent */ __( '(scaled %d%%)', 'varz-builder' ), Math.round( scale * 100 ) ) : '' );
@@ -3427,6 +3453,94 @@
 		] );
 	}
 
+	// attributes that take one of a few known values: a dropdown (an unknown value set in HTML stays as an option)
+	var ATTR_CHOICES = {
+		target: [ '_self', '_blank', '_parent', '_top' ],
+		loading: [ 'lazy', 'eager' ],
+		decoding: [ 'async', 'sync', 'auto' ],
+		fetchpriority: [ 'high', 'low', 'auto' ],
+	};
+
+	function choiceField( el, attr, title, opts ) {
+		opts = opts || {};
+		var id = 'vzb-a-' + attr + ( opts.idSuffix || '' );
+		var now = el.getAttribute( attr );
+		var values = ATTR_CHOICES[ attr ];
+		if ( now && values.indexOf( now ) < 0 ) {
+			values = [ now ].concat( values );
+		}
+		var input = h( 'select', { id: id }, [ h( 'option', { value: '' }, opts.empty || '-' ) ].concat( values.map( function ( v ) {
+			return h( 'option', { value: v }, v );
+		} ) ) );
+		input.value = now || '';
+		input.addEventListener( 'change', function () {
+			if ( input.value === '' && ! opts.keepEmpty ) {
+				el.removeAttribute( attr );
+			} else {
+				el.setAttribute( attr, input.value );
+			}
+			commit();
+		} );
+		return h( 'div', { class: 'vzb-field' }, [
+			h( 'label', { for: id }, title ),
+			h( 'div', { class: 'vzb-input' }, [ input, opts.extra || null ] ),
+		] );
+	}
+
+	// an element holding only text (an icon of a link / button aside): its text, editable in the panel too
+	function isTextOnly( el ) {
+		if ( isVoid( el ) || [ 'svg', 'iframe', 'video', 'audio', 'select', 'textarea', 'script', 'style' ].indexOf( el.localName ) > -1 ) {
+			return false;
+		}
+		// icon only: its text is the screen reader name (Icon section)
+		if ( el.querySelector( ':scope > [data-vz-icon]' ) && 'only' === VZB.buttonIcon.read( el ).pos ) {
+			return false;
+		}
+		return Array.prototype.every.call( el.childNodes, function ( n ) {
+			// an icon: a VARZ one, or a decorative one without text (the patterns' arrows)
+			return n.nodeType === 3 || n.nodeType === 8 || ( n.nodeType === 1 && ( n.hasAttribute( 'data-vz-icon' ) || ( 'true' === n.getAttribute( 'aria-hidden' ) && ! n.textContent.trim() ) ) );
+		} );
+	}
+
+	function contentField( el ) {
+		var texts = function () {
+			return Array.prototype.filter.call( el.childNodes, function ( n ) {
+				return n.nodeType === 3 && n.data.trim() !== '';
+			} );
+		};
+		var input = h( 'textarea', { id: 'vzb-content', rows: 2, spellcheck: 'true' } );
+		input.value = texts().map( function ( n ) {
+			return n.data.trim();
+		} ).join( ' ' );
+		input.addEventListener( 'input', function () {
+			var nodes = texts();
+			if ( nodes.length ) {
+				// the first text keeps its place next to the icon, the rest is merged into it
+				// (its spacing before / after stays: the gap to the icon)
+				var space = nodes[ 0 ].data.match( /^(\s*)[\s\S]*?(\s*)$/ );
+				nodes[ 0 ].data = space[ 1 ] + input.value + space[ 2 ];
+				nodes.slice( 1 ).forEach( function ( n ) {
+					n.remove();
+				} );
+			} else {
+				// no text yet: after an icon placed before it, otherwise first
+				var icon = el.firstElementChild;
+				var text = S.doc.createTextNode( input.value );
+				if ( icon && icon === el.firstChild ) {
+					el.append( text );
+				} else {
+					el.prepend( text );
+				}
+			}
+			commitSoon();
+		} );
+		input.addEventListener( 'change', commit );
+		return h( 'div', { class: 'vzb-field' }, [
+			h( 'label', { for: 'vzb-content' }, __( 'content', 'varz-builder' ) ),
+			h( 'div', { class: 'vzb-input' }, input ),
+		] );
+	}
+
 	function section( title, children, open, icon ) {
 		return h( 'details', { class: 'vzb-group', open: open !== false }, [ h( 'summary', null, [ icon ? VZB.icon( icon ) : null, h( 'span', { class: 'vzb-summary-title' }, title ) ] ), h( 'div', { class: 'vzb-fields' }, children ) ] );
 	}
@@ -3962,22 +4076,16 @@
 		if ( tag === 'a' ) {
 			general.push(
 				attrField( el, 'href', 'href', { placeholder: 'https://', keepEmpty: true } ),
-				attrField( el, 'target', 'target', { placeholder: '_blank' } ),
+				choiceField( el, 'target', 'target' ),
 				attrField( el, 'rel', 'rel', { placeholder: 'noopener' } )
 			);
 		}
+		if ( isTextOnly( el ) ) {
+			general.splice( 1, 0, contentField( el ) );
+		}
 		if ( [ 'img', 'iframe', 'video', 'audio', 'source', 'embed' ].indexOf( tag ) > -1 ) {
 			var srcField = attrField( el, 'src', 'src', { keepEmpty: true, extra: tag === 'img' && window.wp && wp.media ? h( 'button', { type: 'button', class: 'vzb-mini', title: __( 'Choose from Media Library', 'varz-builder' ), onclick: function () {
-				pickMedia( function ( url, att ) {
-					el.setAttribute( 'src', url );
-					el.removeAttribute( 'srcset' );
-					el.removeAttribute( 'sizes' );
-					if ( att.alt && ! el.getAttribute( 'alt' ) ) {
-						el.setAttribute( 'alt', att.alt );
-					}
-					commit();
-					renderElement();
-				} );
+				replaceImage( el );
 			} }, VZB.icon( 'image' ) ) : null } );
 			general.push( srcField );
 		}
@@ -4016,7 +4124,7 @@
 		var rows = Array.prototype.filter.call( el.attributes, function ( a ) {
 			return OWN_ATTRS.indexOf( a.name ) < 0 && a.name.indexOf( 'data-vzb-' ) !== 0;
 		} ).map( function ( a ) {
-			return attrField( el, a.name, a.name, { keepEmpty: true, extra: h( 'button', { type: 'button', class: 'vzb-clear', title: __( 'Remove attribute', 'varz-builder' ), onclick: function () {
+			return ( ATTR_CHOICES[ a.name ] ? choiceField : attrField )( el, a.name, a.name, { keepEmpty: true, extra: h( 'button', { type: 'button', class: 'vzb-clear', title: __( 'Remove attribute', 'varz-builder' ), onclick: function () {
 				el.removeAttribute( a.name );
 				commit();
 				renderElement();
@@ -4576,6 +4684,20 @@
 				return h( 'tr', null, [ h( 'td', null, h( 'kbd', null, r[ 0 ] ) ), h( 'td', null, r[ 1 ] ) ] );
 			} ) ),
 			cancel: __( 'Close', 'varz-builder' ),
+		} );
+	}
+
+	/** an <img> gets a Media Library image: new src (srcset/sizes dropped), its alt if it has none */
+	function replaceImage( el ) {
+		pickMedia( function ( url, att ) {
+			el.setAttribute( 'src', url );
+			el.removeAttribute( 'srcset' );
+			el.removeAttribute( 'sizes' );
+			if ( att.alt && ! el.getAttribute( 'alt' ) ) {
+				el.setAttribute( 'alt', att.alt );
+			}
+			commit();
+			renderPanels();
 		} );
 	}
 

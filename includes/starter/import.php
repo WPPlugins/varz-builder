@@ -642,11 +642,19 @@ function varz_builder_starter_step_resolve( array &$state, array $package ): boo
 				]
 			)
 		);
-		// WooCommerce: lookup tables, prices of variable products
+		// WooCommerce: prices of variable products (save), then the product lookup table (on sale, prices, stock -
+		// "On sale" lists and price filters read it): save() alone updates it only for props changed in that save,
+		// and the meta came in directly
 		if ( in_array( $post['type'], [ 'product', 'product_variation' ], true ) && function_exists( 'wc_get_product' ) ) {
 			$product = wc_get_product( $id );
 			if ( $product ) {
 				$product->save();
+				$store = WC_Data_Store::load( 'product' );
+				if ( is_callable( [ $store, 'refresh_product_lookup_table' ] ) ) {
+					$store->refresh_product_lookup_table( $id );
+				} else {
+					$state['lookup'] = true;
+				}
 			}
 		}
 	}
@@ -819,6 +827,11 @@ function varz_builder_starter_step_options( array &$state, array $package ): boo
 }
 
 function varz_builder_starter_step_finish( array &$state, array $package ): bool {
+	// WooCommerce before 10.8 (no per-product lookup refresh): its own regeneration of the lookup tables
+	if ( ! empty( $state['lookup'] ) && function_exists( 'wc_update_product_lookup_tables' ) && ! wc_update_product_lookup_tables_is_running() ) {
+		wc_update_product_lookup_tables();
+	}
+	// cached product lists ("On sale", featured), after the lookup table is right
 	if ( function_exists( 'wc_delete_product_transients' ) ) {
 		wc_delete_product_transients();
 	}

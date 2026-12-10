@@ -4,7 +4,7 @@ Tags: page builder, visual editor, css framework, varz
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -45,7 +45,7 @@ https://youtu.be/PQvOHHBOO_w
 
 ### 🧹 Extras
 
-* **VARZ > Settings > Clean up** (each off by default, front end only) - emoji, jQuery Migrate, generator tags, RSD, shortlink, REST API and oEmbed links, feed links, Dashicons for visitors; with other themes also the block styles.
+* **VARZ > Settings > Clean up** (each off by default, front end only) - emoji, jQuery Migrate, generator tags, RSD, shortlink, REST API and oEmbed links, feed links, Dashicons for visitors, WordPress block styles.
 * **VARZ > Variable names** - converts saved content between plain and prefixed names (preview first, a revision for every converted item).
 
 ### 📚 Links
@@ -104,6 +104,16 @@ The plugin connects to these services only when a user acts on the matching feat
 6. VARZ blocks in the block editor with their own style panel - and the full builder one click away.
 
 == Changelog ==
+
+= 1.1.0 =
+* **New: edit text in the Element tab.** When the selected element holds only text (a heading, a paragraph, a link or a button, also with an icon), a **Content** field shows its text next to the other fields. Typing there updates the page at once; the icon and the spacing around the text stay.
+* **New: dropdowns for attributes with a few fixed values.** `target` (`_self`, `_blank`, `_parent`, `_top`), `loading`, `decoding` and `fetchpriority` are now chosen from a list, like the tag. A value set by hand that is not in the list is kept.
+* **New: Replace image on the canvas.** A selected image shows a Media Library button first in its toolbar, and a double-click on an image opens the library. The toolbar buttons are larger and keep their real size when the canvas is shown scaled down.
+* **New: two starter sites in VARZ > Starter sites** - **Plotline**, a SaaS product site, and **Wavelength**, a one-day conference - each in a WordPress blocks and a VARZ Builder version, with their own header, footer and extras.
+* **Lightbox: the picture and its caption change together.** While the next image loads, the old picture and caption hide and a loader shows; the counter moves at once. The neighbouring images are preloaded at the size the viewer shows.
+* **Clean up: the WordPress block styles switch works with the VARZ theme too.** With the block styles off, the theme palette's color classes are still printed.
+* **Fix: readable Media Library window in the builder** - no screen reader headings, normal sizes and a light window in dark mode.
+* **Fix: starter sites with WooCommerce products** - imported products now show in "On sale" lists and price filters right away (the product lookup table is refreshed for each product).
 
 = 1.0.3 =
 * **New: a Video section for both video elements.** Select a **Video embed** or a **Video (click to play)** on the page and the Element tab opens with its settings first: paste the video link in the form you copied it - a YouTube watch link, youtu.be, Shorts or a live link, with a start time (`?t=1m30s`), or a Vimeo link - and the builder writes the player address itself (YouTube's privacy-enhanced youtube-nocookie.com player for embeds). Also there: the video title for screen readers, the cover image of click-to-play videos (the YouTube thumbnail in one click, the Media Library or any address), the shape (16:9, 4:3, 1:1 or 9:16 - a Shorts link picks 9:16 itself) and a button that turns one kind into the other, keeping the link, title and shape.

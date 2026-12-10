@@ -2,7 +2,6 @@
 /**
  * Clean up (VARZ > Settings > Clean up): WordPress extras a site may not need, each switched off on its own -
  * front end only, the admin keeps everything. Option varz_builder_cleanup = list of the items switched off.
- * With the VARZ theme its own switches (Customizer > WordPress styles & scripts) cover the block styles.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
  * @return array<string, array{0: string, 1: string}>
  */
 function varz_builder_cleanup_items(): array {
-	$items = [
+	return [
 		'emoji'          => [ __( 'Emoji script and styles', 'varz-builder' ), __( 'Replaces emoji with images on old browsers - modern browsers show emoji themselves.', 'varz-builder' ) ],
 		'jquery_migrate' => [ __( 'jQuery Migrate', 'varz-builder' ), __( 'A compatibility layer for old jQuery code. If something stops working, a plugin needs it - turn it back on.', 'varz-builder' ) ],
 		'generator'      => [ __( 'Generator tags', 'varz-builder' ), __( 'The WordPress (and plugin) version in the page head and the feeds.', 'varz-builder' ) ],
@@ -23,11 +22,8 @@ function varz_builder_cleanup_items(): array {
 		'oembed'         => [ __( 'oEmbed discovery', 'varz-builder' ), __( 'The links other sites use to embed your posts as cards, and the embed script.', 'varz-builder' ) ],
 		'feed_links'     => [ __( 'Feed links', 'varz-builder' ), __( 'The RSS links in the page head - the feeds themselves keep working.', 'varz-builder' ) ],
 		'dashicons'      => [ __( 'Dashicons for visitors', 'varz-builder' ), __( 'The admin icon font, when the admin bar is not shown.', 'varz-builder' ) ],
+		'block_styles'   => [ __( 'WordPress block styles', 'varz-builder' ), __( 'The block library, global styles and layout CSS (about 15 KB per page). Core blocks (columns, gallery, cover, buttons ...) then lose their layout - for sites built with VARZ markup and blocks only. Block themes need these styles.', 'varz-builder' ) ],
 	];
-	if ( ! varz_builder_theme_has_varz() ) {
-		$items['block_styles'] = [ __( 'WordPress block styles', 'varz-builder' ), __( 'The block library, global styles and layout CSS. Core blocks (columns, gallery, buttons ...) then look plain - for VARZ pages. Block themes need these styles.', 'varz-builder' ) ];
-	}
-	return $items;
 }
 
 /**
@@ -99,7 +95,7 @@ add_action( 'init', function () {
 		remove_action( 'wp_head', 'feed_links', 2 );
 		remove_action( 'wp_head', 'feed_links_extra', 3 );
 	}
-	if ( varz_builder_cleanup_off( 'block_styles' ) && ! varz_builder_theme_has_varz() ) {
+	if ( varz_builder_cleanup_off( 'block_styles' ) ) {
 		remove_action( 'wp_body_open', 'wp_global_styles_render_svg_filters' );
 		remove_action( 'wp_footer', 'wp_enqueue_global_styles', 1 );
 	}
@@ -112,7 +108,7 @@ add_action( 'wp_enqueue_scripts', function () {
 }, 100 );
 
 add_filter( 'print_styles_array', function ( $handles ) {
-	if ( is_admin() || ! varz_builder_cleanup_off( 'block_styles' ) || varz_builder_theme_has_varz() ) {
+	if ( is_admin() || ! varz_builder_cleanup_off( 'block_styles' ) ) {
 		return $handles;
 	}
 	$drop = [ 'wp-block-library', 'wp-block-library-theme', 'global-styles', 'classic-theme-styles', 'core-block-supports', 'core-block-supports-duotone' ];
@@ -120,6 +116,29 @@ add_filter( 'print_styles_array', function ( $handles ) {
 		return ! in_array( $handle, $drop, true ) && 0 !== strpos( $handle, 'wp-block-' );
 	} ) );
 } );
+
+// without the global styles the theme palette's color classes (.has-accent-color ...) are gone - kept here, with the
+// palette's own values (the VARZ theme's are its CSS variables, so they follow the Customizer and the dark scheme).
+add_action( 'wp_enqueue_scripts', function () {
+	if ( ! varz_builder_cleanup_off( 'block_styles' ) ) {
+		return;
+	}
+	$palette = get_theme_support( 'editor-color-palette' );
+	$css     = '';
+	foreach ( is_array( $palette ) && isset( $palette[0] ) && is_array( $palette[0] ) ? $palette[0] : [] as $color ) {
+		if ( empty( $color['slug'] ) || empty( $color['color'] ) ) {
+			continue;
+		}
+		$slug   = sanitize_key( $color['slug'] );
+		$value  = str_replace( [ '<', '>', '{', '}', ';' ], '', (string) $color['color'] );
+		$css   .= ".has-$slug-color{color:$value!important}.has-$slug-background-color{background-color:$value!important}.has-$slug-border-color{border-color:$value!important}";
+	}
+	if ( $css ) {
+		wp_register_style( 'varz-builder-palette', false, [], VARZ_BUILDER_VERSION );
+		wp_enqueue_style( 'varz-builder-palette' );
+		wp_add_inline_style( 'varz-builder-palette', $css );
+	}
+}, 20 );
 
 /**
  * Settings field: a checkbox per item, ticked = switched off.
@@ -138,17 +157,6 @@ function varz_builder_cleanup_field(): void {
 				<span class="description"> - <?php echo esc_html( $item[1] ); ?></span>
 			</label>
 		<?php endforeach; ?>
-		<?php if ( varz_builder_theme_has_varz() ) : ?>
-			<p class="description">
-				<?php
-				printf(
-					/* translators: %s: link to the Customizer section */
-					esc_html__( 'WordPress block styles: the VARZ theme switches them in %s.', 'varz-builder' ),
-					'<a href="' . esc_url( admin_url( 'customize.php?autofocus[section]=varz_wp' ) ) . '">' . esc_html__( 'Customizer > WordPress styles & scripts', 'varz-builder' ) . '</a>'
-				);
-				?>
-			</p>
-		<?php endif; ?>
 	</fieldset>
 	<?php
 }

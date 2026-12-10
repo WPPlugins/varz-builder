@@ -3,7 +3,7 @@
  * Plugin Name: VARZ Builder
  * Plugin URI: https://varz.dev/wordpress/varz-builder/
  * Description: Responsive pages without extra CSS: a visual builder that writes every style into the HTML as VARZ CSS variables - one small framework file covers them all. Nothing is generated or compiled, no post meta.
- * Version: 1.0.3
+ * Version: 1.1.0
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Author: VARZ team, the ExS team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'VARZ_BUILDER_VERSION', '1.0.3' );
+define( 'VARZ_BUILDER_VERSION', '1.1.0' );
 define( 'VARZ_BUILDER_FILE', __FILE__ );
 define( 'VARZ_BUILDER_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VARZ_BUILDER_URL', plugin_dir_url( __FILE__ ) );
