@@ -12,6 +12,22 @@
 	}
 	var opened = Math.floor( Date.now() / 1000 );
 
+	// checkbox groups: <fieldset data-varz-form-required> needs one box checked (the browser's own check, with
+	// the attribute's text or the default message on the first box); native "required" covers the rest
+	function checkGroups() {
+		document.querySelectorAll( 'form[data-varz-form] fieldset[data-varz-form-required]' ).forEach( function ( set ) {
+			var boxes = set.querySelectorAll( 'input[type="checkbox"]' );
+			if ( boxes.length ) {
+				boxes[ 0 ].setCustomValidity( set.querySelector( 'input[type="checkbox"]:checked' ) ? '' : set.getAttribute( 'data-varz-form-required' ) || cfg.required || '-' );
+			}
+		} );
+	}
+	checkGroups();
+	document.addEventListener( 'change', checkGroups );
+	document.addEventListener( 'reset', function () {
+		setTimeout( checkGroups );
+	} );
+
 	document.addEventListener( 'submit', function ( e ) {
 		var form = e.target.closest && e.target.closest( 'form[data-varz-form]' );
 		if ( ! form ) {

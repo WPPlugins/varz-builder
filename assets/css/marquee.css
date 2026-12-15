@@ -1,0 +1,61 @@
+/**
+ * VARZ Builder - Logo strip, scrolling (library element): added only to pages that use .varz-marquee.
+ * The track holds the logos twice (the second copy aria-hidden) and moves by half its width, so the loop is
+ * seamless. Paused on hover and focus, and by the "Pause animation" checkbox under it (keyboard users: moving
+ * content needs a way to stop it - WCAG 2.2.2; CSS only, :has()). With prefers-reduced-motion: a still,
+ * wrapped row of the first copy, no checkbox.
+ */
+.varz-marquee-track {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+.varz-marquee-track > [aria-hidden="true"],
+.varz-marquee .varz-marquee-pause {
+	display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.varz-marquee-track {
+		flex-wrap: nowrap;
+		width: max-content;
+		animation: varz-marquee var(--marquee-duration, 30s) linear infinite;
+	}
+	.varz-marquee-track > * {
+		flex-shrink: 0;
+		padding-inline-end: 48px;
+	}
+	.varz-marquee-track > [aria-hidden="true"] {
+		display: flex;
+	}
+	[dir="rtl"] .varz-marquee-track {
+		animation-name: varz-marquee-rtl;
+	}
+	.varz-marquee:hover .varz-marquee-track,
+	.varz-marquee:focus-within .varz-marquee-track,
+	.varz-marquee:has(.varz-marquee-pause input:checked) .varz-marquee-track {
+		animation-play-state: paused;
+	}
+	.varz-marquee .varz-marquee-pause {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 6px;
+		margin-top: 12px;
+		font-size: 13px;
+		color: var(--vz-c-muted);
+		cursor: pointer;
+	}
+	.varz-marquee-pause input {
+		margin: 0;
+	}
+}
+@keyframes varz-marquee {
+	to {
+		transform: translateX(-50%);
+	}
+}
+@keyframes varz-marquee-rtl {
+	to {
+		transform: translateX(50%);
+	}
+}

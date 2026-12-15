@@ -54,11 +54,16 @@ add_filter( 'safecss_filter_attr_allow_css', function ( $allow, $declaration ) {
 
 /**
  * VARZ tabs: the tab buttons keep aria-selected (core allows aria-controls / aria-expanded, not this one);
+ * progress bars keep their aria-value* attributes;
  * VARZ slider and the Icon element: icon SVGs.
  */
 add_filter( 'wp_kses_allowed_html', function ( $tags, $context ) {
 	if ( 'post' === $context && isset( $tags['button'] ) ) {
 		$tags['button']['aria-selected'] = true;
+	}
+	// progress bars (role="progressbar"): their value
+	if ( 'post' === $context && isset( $tags['div'] ) ) {
+		$tags['div'] += array_fill_keys( [ 'aria-valuenow', 'aria-valuemin', 'aria-valuemax', 'aria-valuetext' ], true );
 	}
 	// slider / lightbox / Icon element icons: inline SVG with shapes and presentation attributes only
 	// (no scripts, links, events, references or text)

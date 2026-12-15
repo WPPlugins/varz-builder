@@ -62,6 +62,8 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		wp_register_script( 'varz-builder-components', $url . 'js/components.js', [], $ver, true );
 	}
 	wp_register_script( 'varz-builder-library', $url . 'js/library.js', [ 'wp-i18n', 'varz-builder-tokens', 'varz-builder-components' ], $ver, true );
+	// the countdown element: the site's time zone ("Europe/Kyiv" or "+02:00") turns its date into a moment
+	wp_add_inline_script( 'varz-builder-components', 'window.varzBuilderTimezone=' . wp_json_encode( wp_timezone_string() ) . ';', 'before' );
 	wp_register_script( 'varz-builder-global', $url . 'js/global.js', [ 'wp-i18n', 'varz-builder-props', 'varz-builder-style-attr', 'varz-builder-tokens' ], $ver, true );
 	wp_enqueue_script(
 		'varz-builder-editor',
@@ -113,6 +115,8 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		'canvasUrl'  => varz_builder_is_block_mode() ? add_query_arg( 'varz_builder_block', '1', varz_builder_canvas_url( $post ) ) : varz_builder_canvas_url( $post ),
 		'blockMode'  => varz_builder_is_block_mode(),
 		'viewUrl'    => get_permalink( $post ),
+		// the Cookie / notice bar's link (Settings > Privacy); empty: '#'
+		'privacyUrl' => get_privacy_policy_url(),
 		'editUrl'    => get_edit_post_link( $post, 'raw' ),
 		'revisionsUrl' => varz_builder_revisions_url( $post ),
 		'exitUrl'    => admin_url( 'edit.php?post_type=' . $post->post_type ),
@@ -123,13 +127,11 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		'themeSync'  => varz_builder_theme_sync(),
 		'canGlobal'  => varz_builder_user_can_edit_global(),
 		// "Page HTML" export: the framework from this site's copy (the plugin's own files) - plain names (the
-		// builder's markup), this site's breakpoints, with the reset (a page of its own); the components it uses.
+		// builder's markup), this site's breakpoints, with the reset (a page of its own); the components it uses
+		// (varz_builder_component_assets).
 		'varzCss'    => VARZ_BUILDER_URL . 'assets/vendor/css/varz' . ( 'slim' === varz_builder_settings()['breakpoints'] ? '-slim' : '' ) . '.css',
 		'varzJs'     => VARZ_BUILDER_URL . 'assets/vendor/varz.js',
-		'varzComponents' => array_combine(
-			[ 'slider', 'lightbox', 'video' ],
-			array_map( fn( $c ) => [ VARZ_BUILDER_URL . 'assets/vendor/varz-' . $c . '.js', varz_builder_component_i18n( $c ) ], [ 'slider', 'lightbox', 'video' ] )
-		),
+		'exportAssets' => varz_builder_export_assets(),
 		'settings'     => varz_builder_settings(),
 		'breakpoints'  => varz_builder_breakpoint_keys(),
 		'tokensUrl'    => varz_builder_settings()['tokens'] ? varz_builder_tokens_url() : '',

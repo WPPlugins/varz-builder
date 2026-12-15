@@ -57,7 +57,7 @@ add_action( 'wp_enqueue_scripts', function () {
 }, 30 );
 
 /**
- * Component scripts (slider, lightbox, video) change the markup they run on (dots, labels) - not in the canvas,
+ * Component scripts (slider, lightbox, video, map, popup triggers) change the markup they run on (dots, labels) - not in the canvas,
  * whoever enqueued them (the theme loads them for content that uses them).
  */
 add_action( 'wp_footer', function () {
@@ -65,6 +65,12 @@ add_action( 'wp_footer', function () {
 		wp_dequeue_script( 'varz-slider' );
 		wp_dequeue_script( 'varz-lightbox' );
 		wp_dequeue_script( 'varz-video' );
+		wp_dequeue_script( 'varz-builder-map' );
+		wp_dequeue_script( 'varz-builder-counter' );
+		wp_dequeue_script( 'varz-builder-countdown' );
+		wp_dequeue_script( 'varz-builder-compare' );
+		wp_dequeue_script( 'varz-builder-pdf' );
+		wp_dequeue_script( 'varz-popup' );
 	}
 }, 1 );
 

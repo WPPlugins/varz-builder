@@ -92,6 +92,42 @@ function varz_builder_register_varz_assets(): void {
 			wp_add_inline_script( 'varz-' . $component, varz_builder_component_i18n( $component ) );
 		}
 	}
+	// the map's "Show map" button (no framework copy: the builder's own, no varz.js needed)
+	if ( ! wp_script_is( 'varz-builder-map', 'registered' ) ) {
+		wp_register_script( 'varz-builder-map', VARZ_BUILDER_URL . 'assets/js/map.js', [], VARZ_BUILDER_VERSION, [ 'in_footer' => true ] );
+		wp_add_inline_script( 'varz-builder-map', 'var varzBuilderMap=' . wp_json_encode( [
+			/* translators: %s: address */
+			'title'    => __( 'Map: %s', 'varz-builder' ),
+			'untitled' => __( 'Map', 'varz-builder' ),
+		] ) . ';', 'before' );
+	}
+	// the PDF element's "Show PDF" button (as for the map: the builder's own, no varz.js needed)
+	if ( ! wp_script_is( 'varz-builder-pdf', 'registered' ) ) {
+		wp_register_script( 'varz-builder-pdf', VARZ_BUILDER_URL . 'assets/js/pdf.js', [], VARZ_BUILDER_VERSION, [ 'in_footer' => true ] );
+		wp_add_inline_script( 'varz-builder-pdf', 'var varzBuilderPdf=' . wp_json_encode( [
+			/* translators: %s: document title */
+			'title'    => __( 'PDF: %s', 'varz-builder' ),
+			'untitled' => __( 'PDF', 'varz-builder' ),
+		] ) . ';', 'before' );
+	}
+	// popups / side panels that open by themselves (data-vz-open): the framework's varz-popup.js (no texts)
+	if ( ! wp_script_is( 'varz-popup', 'registered' ) ) {
+		wp_register_script( 'varz-popup', VARZ_BUILDER_URL . 'assets/vendor/varz-popup.js', [ 'varz' ], VARZ_BUILDER_VERSION, [ 'in_footer' => true ] );
+	}
+	// counter, countdown, before / after: small builder scripts of their own (no varz.js needed)
+	foreach ( [ 'counter', 'countdown', 'compare' ] as $script ) {
+		if ( ! wp_script_is( 'varz-builder-' . $script, 'registered' ) ) {
+			wp_register_script( 'varz-builder-' . $script, VARZ_BUILDER_URL . 'assets/js/' . $script . '.js', [], VARZ_BUILDER_VERSION, [ 'in_footer' => true ] );
+			if ( 'compare' === $script ) {
+				wp_add_inline_script( 'varz-builder-compare', 'var varzBuilderCompare=' . wp_json_encode( [
+					'label' => __( 'Before and after: divider position', 'varz-builder' ),
+				] ) . ';', 'before' );
+			}
+		}
+	}
+	if ( ! wp_style_is( 'varz-builder-marquee', 'registered' ) ) {
+		wp_register_style( 'varz-builder-marquee', VARZ_BUILDER_URL . 'assets/css/marquee.css', [], VARZ_BUILDER_VERSION );
+	}
 	if ( $settings['tokens'] && ! wp_style_is( 'varz-tokens', 'registered' ) ) {
 		wp_register_style( 'varz-tokens', varz_builder_tokens_url(), [ 'varz' ], VARZ_BUILDER_VERSION );
 	}
@@ -198,16 +234,68 @@ function varz_builder_component_scripts( $html ) {
 		return $html;
 	}
 	varz_builder_register_varz_assets();
-	if ( false !== strpos( (string) $html, 'data-varz-slider' ) ) {
-		wp_enqueue_script( 'varz-slider' );
-	}
-	if ( false !== strpos( (string) $html, 'data-varz-lightbox' ) ) {
-		wp_enqueue_script( 'varz-lightbox' );
-	}
-	if ( false !== strpos( (string) $html, 'data-varz-video' ) ) {
-		wp_enqueue_script( 'varz-video' );
+	foreach ( varz_builder_component_assets() as $marker => $assets ) {
+		if ( varz_builder_markup_uses( (string) $html, $marker ) ) {
+			array_map( 'wp_enqueue_script', $assets['scripts'] ?? [] );
+			array_map( 'wp_enqueue_style', $assets['styles'] ?? [] );
+		}
 	}
 	return $html;
+}
+
+/**
+ * What each component needs, by the marker in its markup (an attribute or a class name): the site loads it
+ * on the pages that use it (above), the builder's "Page HTML" export adds it to the file
+ * (varz_builder_export_assets) - one list, so both stay in step. Handles: varz_builder_register_varz_assets.
+ */
+function varz_builder_component_assets(): array {
+	return [
+		'data-varz-slider'    => [ 'scripts' => [ 'varz-slider' ] ],
+		'data-varz-lightbox'  => [ 'scripts' => [ 'varz-lightbox' ] ],
+		'data-varz-video'     => [ 'scripts' => [ 'varz-video' ] ],
+		'data-varz-counter'   => [ 'scripts' => [ 'varz-builder-counter' ] ],
+		'data-varz-countdown' => [ 'scripts' => [ 'varz-builder-countdown' ] ],
+		'data-varz-compare'   => [ 'scripts' => [ 'varz-builder-compare' ] ],
+		'data-varz-map'       => [ 'scripts' => [ 'varz-builder-map' ] ],
+		'data-varz-pdf'       => [ 'scripts' => [ 'varz-builder-pdf' ] ],
+		'data-vz-open'        => [ 'scripts' => [ 'varz-popup' ] ],
+		// the scrolling logo strip: CSS only (keyframes cannot be written in a style attribute)
+		'varz-marquee'        => [ 'styles' => [ 'varz-builder-marquee' ] ],
+	];
+}
+
+/** Does the markup use this marker (not only a longer name starting with it: data-varz-video-player)? */
+function varz_builder_markup_uses( string $html, string $marker ): bool {
+	return (bool) preg_match( '/' . preg_quote( $marker, '/' ) . '(?![\w-])/', $html );
+}
+
+/**
+ * The "Page HTML" export: per marker the files (this site's copies) and the inline texts of the scripts.
+ */
+function varz_builder_export_assets(): array {
+	varz_builder_register_varz_assets();
+	$list = [];
+	foreach ( varz_builder_component_assets() as $marker => $assets ) {
+		$entry = [ 'marker' => $marker, 'scripts' => [], 'styles' => [] ];
+		foreach ( $assets['scripts'] ?? [] as $handle ) {
+			$script = wp_scripts()->query( $handle );
+			if ( $script ) {
+				$entry['scripts'][] = [
+					'src'    => $script->src,
+					'before' => implode( "\n", array_filter( (array) wp_scripts()->get_data( $handle, 'before' ) ) ),
+					'after'  => implode( "\n", array_filter( (array) wp_scripts()->get_data( $handle, 'after' ) ) ),
+				];
+			}
+		}
+		foreach ( $assets['styles'] ?? [] as $handle ) {
+			$style = wp_styles()->query( $handle );
+			if ( $style ) {
+				$entry['styles'][] = $style->src;
+			}
+		}
+		$list[] = $entry;
+	}
+	return $list;
 }
 add_filter( 'the_content', 'varz_builder_component_scripts', 99 );
 add_filter( 'widget_block_content', 'varz_builder_component_scripts', 99 );

@@ -71,8 +71,12 @@ function varz_builder_form_submit( WP_REST_Request $request ) {
 	// any other fields added to the form in the builder: "Label: value" lines
 	$fields = [];
 	foreach ( $params as $field => $value ) {
-		if ( in_array( $field, [ 'name', 'email', 'message', 'website' ], true ) || 0 === strpos( (string) $field, '_' ) || is_array( $value ) || count( $fields ) >= 30 ) {
+		if ( in_array( $field, [ 'name', 'email', 'message', 'website' ], true ) || 0 === strpos( (string) $field, '_' ) || count( $fields ) >= 30 ) {
 			continue;
+		}
+		// a checkbox group (name="options[]"): its checked values, comma separated (plain values only)
+		if ( is_array( $value ) ) {
+			$value = implode( ', ', array_filter( array_map( 'sanitize_text_field', array_filter( $value, 'is_scalar' ) ), 'strlen' ) );
 		}
 		$fields[ sanitize_text_field( ucfirst( str_replace( [ '-', '_' ], ' ', (string) $field ) ) ) ] = mb_substr( sanitize_textarea_field( (string) $value ), 0, 2000 );
 	}
@@ -141,10 +145,12 @@ add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_script( 'varz-builder-forms', VARZ_BUILDER_URL . 'assets/js/forms.js', [], VARZ_BUILDER_VERSION, [ 'in_footer' => true, 'strategy' => 'defer' ] );
 	$settings = varz_builder_forms_settings();
 	wp_localize_script( 'varz-builder-forms', 'varzBuilderForms', [
-		'url'     => esc_url_raw( rest_url( 'varz-builder/v1/form' ) ),
-		'token'   => esc_url_raw( rest_url( 'varz-builder/v1/form/token' ) ),
+		'url'      => esc_url_raw( rest_url( 'varz-builder/v1/form' ) ),
+		'token'    => esc_url_raw( rest_url( 'varz-builder/v1/form/token' ) ),
 		// for forms without their own texts
-		'success' => $settings['success'],
-		'error'   => $settings['error'],
+		'success'  => $settings['success'],
+		'error'    => $settings['error'],
+		// a checkbox group with data-varz-form-required and nothing checked
+		'required' => __( 'Please check at least one box.', 'varz-builder' ),
 	] );
 }, 20 );

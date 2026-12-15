@@ -58,6 +58,15 @@ html:not(.vzb-preview) [data-vzb-root] [contenteditable] * {
 	display: none !important;
 }
 
+/* the Cookie / notice bar: hidden and fixed on the page (popup-triggers.js shows it) - in the flow here so it can be
+   edited; Preview shows it as on the page */
+html:not(.vzb-preview) [data-vzb-root] [data-vz-notice] {
+	display: flex !important;
+	position: relative !important;
+	inset: auto !important;
+	margin: 16px auto !important;
+}
+
 /* overlay */
 #vzb-ui {
 	position: fixed;
@@ -234,6 +243,30 @@ object {
 	border-radius: 8px;
 	color: rgba(127, 127, 127, .9);
 	font: 600 13px/1.4 system-ui, sans-serif;
+}
+
+/* TOC, breadcrumbs, share, follow (includes/dynamic-elements.php) until their preview arrives */
+:is([data-varz-toc], [data-varz-breadcrumbs], [data-varz-share], [data-varz-follow]):not(:has([data-vzb-preview]))::before {
+	content: "Table of contents";
+	display: grid;
+	place-items: center;
+	min-height: 48px;
+	border: 1px dashed rgba(127, 127, 127, .5);
+	border-radius: 8px;
+	color: rgba(127, 127, 127, .9);
+	font: 600 13px/1.4 system-ui, sans-serif;
+}
+
+[data-varz-breadcrumbs]:not(:has([data-vzb-preview]))::before {
+	content: "Breadcrumbs";
+}
+
+[data-varz-share]:not(:has([data-vzb-preview]))::before {
+	content: "Share links";
+}
+
+[data-varz-follow]:not(:has([data-vzb-preview]))::before {
+	content: "Follow";
 }
 
 /* elements with display conditions */

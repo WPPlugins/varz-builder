@@ -31,7 +31,7 @@
 	var TAGS = [ 'div', 'section', 'article', 'aside', 'header', 'footer', 'main', 'nav', 'figure', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'a', 'button', 'strong', 'em', 'small', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'label', 'form' ];
 	var VZ_TARGETS = [ 'self', 'parent', 'grandparent', 'child', 'prev', 'next', 'children', 'siblings', 'parentSiblings', 'siblingsChildren', 'parentSiblingsChildren', 'selector', 'selectorSiblings' ];
 	// attributes with their own controls in the Element panel
-	var OWN_ATTRS = [ 'style', 'id', 'class', 'href', 'target', 'rel', 'src', 'alt', 'data-varz-show', 'data-varz-posts', 'data-varz-form-to', 'data-varz-form-success', 'data-varz-form-error', 'data-varz', 'data-vz-toggle', 'data-vz-activate', 'data-vz-deactivate', 'data-vz-deactivate-on', 'data-vz-selector', 'data-vz-self-deactivation' ];
+	var OWN_ATTRS = [ 'style', 'id', 'class', 'href', 'target', 'rel', 'src', 'alt', 'data-varz-show', 'data-varz-posts', 'data-varz-toc', 'data-varz-breadcrumbs', 'data-varz-share', 'data-varz-follow', 'data-varz-form-to', 'data-varz-form-success', 'data-varz-form-error', 'data-varz', 'data-vz-toggle', 'data-vz-activate', 'data-vz-deactivate', 'data-vz-deactivate-on', 'data-vz-selector', 'data-vz-self-deactivation', 'data-vz-open', 'data-vz-open-repeat' ];
 
 	var S = {
 		frame: null, win: null, doc: null, root: null, ui: null,
@@ -297,6 +297,7 @@
 		if ( ! S.root ) {
 			return;
 		}
+		hydrateDynamic( force );
 		Array.prototype.forEach.call( S.root.querySelectorAll( '[data-varz-posts]' ), function ( el ) {
 			var key = el.getAttribute( 'data-varz-posts' ) || '';
 			if ( ! force && previewKeys.get( el ) === key && el.querySelector( PREVIEW ) ) {
@@ -319,6 +320,62 @@
 				var box = S.doc.createElement( 'div' );
 				box.setAttribute( 'data-vzb-preview', '' );
 				box.innerHTML = json && json.rendered ? V.plainHtml( json.rendered ) : '<p style="--c:var(--vz-c-muted);">' + __( 'No items to show.', 'varz-builder' ) + '</p>';
+				dropPreviews( el );
+				el.appendChild( box );
+			} ).catch( function () {} );
+		} );
+	}
+
+	/* TOC, breadcrumbs, share, follow (includes/dynamic-elements.php): the server's markup as a preview */
+	var DYNAMIC = [ 'toc', 'breadcrumbs', 'share', 'follow' ];
+
+	/** the dynamic element type of an element ('toc' ...), '' for others */
+	function dynamicType( el ) {
+		return DYNAMIC.filter( function ( type ) {
+			return el.hasAttribute && el.hasAttribute( 'data-varz-' + type );
+		} )[ 0 ] || '';
+	}
+
+	function hydrateDynamic( force ) {
+		var sel = DYNAMIC.map( function ( type ) {
+			return '[data-varz-' + type + ']';
+		} ).join( ',' );
+		var page = null;
+		Array.prototype.forEach.call( S.root.querySelectorAll( sel ), function ( el ) {
+			var type = dynamicType( el );
+			var settings = jsonAttr( el, 'data-varz-' + type );
+			var body = { type: type, settings: settings, post: cfg.postId };
+			// the TOC: the page without previews (its headings - again when they change)
+			if ( 'toc' === type ) {
+				if ( null === page ) {
+					var copy = S.root.cloneNode( true );
+					dropPreviews( copy );
+					page = copy.innerHTML;
+				}
+				body.content = page;
+			}
+			var key = JSON.stringify( body );
+			if ( ! force && previewKeys.get( el ) === key && el.querySelector( PREVIEW ) ) {
+				return;
+			}
+			previewKeys.set( el, key );
+			fetch( cfg.restRoot + 'varz-builder/v1/dynamic', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+				body: key,
+			} ).then( function ( res ) {
+				return res.json();
+			} ).then( function ( json ) {
+				if ( previewKeys.get( el ) !== key || ! el.isConnected ) {
+					return;
+				}
+				var box = S.doc.createElement( 'div' );
+				box.setAttribute( 'data-vzb-preview', '' );
+				box.innerHTML = json && json.rendered ? V.plainHtml( json.rendered ) : '<p style="--c:var(--vz-c-muted);--fs:14px;">' + (
+					'toc' === type ? __( 'Table of contents: add headings to the page.', 'varz-builder' )
+						: 'breadcrumbs' === type ? __( 'Breadcrumbs: not shown on the front page.', 'varz-builder' )
+							: __( 'No links to show.', 'varz-builder' ) ) + '</p>';
 				dropPreviews( el );
 				el.appendChild( box );
 			} ).catch( function () {} );
@@ -3545,6 +3602,106 @@
 		return h( 'details', { class: 'vzb-group', open: open !== false }, [ h( 'summary', null, [ icon ? VZB.icon( icon ) : null, h( 'span', { class: 'vzb-summary-title' }, title ) ] ), h( 'div', { class: 'vzb-fields' }, children ) ] );
 	}
 
+	/* TOC, breadcrumbs, share, follow: settings in data-varz-{type} (only what differs from the defaults -
+	   the same defaults as varz_builder_dynamic_defaults() in includes/dynamic-elements.php) */
+
+	function dynamicSection( el ) {
+		var type = dynamicType( el );
+		var defaults = {
+			toc: { label: __( 'Contents', 'varz-builder' ), levels: 'h2-h3', numbered: false, spy: true },
+			breadcrumbs: { home: __( 'Home', 'varz-builder' ), separator: '/', current: true },
+			share: { label: __( 'Share', 'varz-builder' ), networks: [ 'x', 'facebook', 'linkedin', 'whatsapp', 'telegram', 'email', 'copy' ], text: false },
+			follow: { links: 'https://x.com/\nhttps://www.facebook.com/\nhttps://www.instagram.com/\nhttps://www.youtube.com/', shape: 'round', brand: false },
+		}[ type ];
+		var now = Object.assign( {}, defaults, jsonAttr( el, 'data-varz-' + type ) );
+		var save = function ( key, value ) {
+			now[ key ] = value;
+			var out = {};
+			Object.keys( defaults ).forEach( function ( k ) {
+				if ( JSON.stringify( now[ k ] ) !== JSON.stringify( defaults[ k ] ) ) {
+					out[ k ] = now[ k ];
+				}
+			} );
+			el.setAttribute( 'data-varz-' + type, JSON.stringify( out ) );
+			commit();
+		};
+		var field = function ( label, control, help ) {
+			return h( 'div', { class: 'vzb-field' }, [ fieldLabel( label, control ), h( 'div', { class: 'vzb-input' }, control ), help ? h( 'p', { class: 'vzb-help' }, help ) : null ] );
+		};
+		var txt = function ( key, label, help ) {
+			return field( label, h( 'input', { type: 'text', value: now[ key ], onchange: function ( e ) {
+				save( key, e.target.value );
+			} } ), help );
+		};
+		var sel = function ( key, label, options ) {
+			var s = h( 'select', { onchange: function ( e ) {
+				save( key, e.target.value );
+			} }, options.map( function ( o ) {
+				return h( 'option', { value: o[ 0 ] }, o[ 1 ] );
+			} ) );
+			s.value = now[ key ];
+			return field( label, s );
+		};
+		var chk = function ( key, label ) {
+			return h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: !! now[ key ], onchange: function ( e ) {
+				save( key, e.target.checked );
+			} } ), ' ' + label ] );
+		};
+		var fields = [];
+		var title = '';
+		if ( 'toc' === type ) {
+			title = __( 'Table of contents', 'varz-builder' );
+			fields = [
+				txt( 'label', __( 'Label', 'varz-builder' ), __( 'Shown above the list and read out as the navigation name.', 'varz-builder' ) ),
+				sel( 'levels', __( 'Headings', 'varz-builder' ), [ [ 'h2', 'H2' ], [ 'h2-h3', 'H2 - H3' ], [ 'h2-h4', 'H2 - H4' ] ] ),
+				chk( 'numbered', __( 'Numbered list', 'varz-builder' ) ),
+				chk( 'spy', __( 'Highlight the section in view', 'varz-builder' ) ),
+				h( 'p', { class: 'vzb-help' }, __( 'Built from the headings of the page on every view; headings without an ID get one.', 'varz-builder' ) ),
+			];
+		} else if ( 'breadcrumbs' === type ) {
+			title = __( 'Breadcrumbs', 'varz-builder' );
+			fields = [
+				txt( 'home', __( 'Home label', 'varz-builder' ) ),
+				sel( 'separator', __( 'Separator', 'varz-builder' ), [ '/', '›', '»', '→', '·', '|' ].map( function ( x ) {
+					return [ x, x ];
+				} ) ),
+				chk( 'current', __( 'Show the current page', 'varz-builder' ) ),
+				h( 'p', { class: 'vzb-help' }, __( 'The trail to the page being viewed (pages, posts, archives), with schema.org markup for search engines.', 'varz-builder' ) ),
+			];
+		} else if ( 'share' === type ) {
+			title = __( 'Share links', 'varz-builder' );
+			var networks = [ [ 'x', 'X' ], [ 'facebook', 'Facebook' ], [ 'linkedin', 'LinkedIn' ], [ 'whatsapp', 'WhatsApp' ], [ 'telegram', 'Telegram' ], [ 'reddit', 'Reddit' ], [ 'email', __( 'Email', 'varz-builder' ) ], [ 'copy', __( 'Copy link', 'varz-builder' ) ] ];
+			fields = [ txt( 'label', __( 'Label', 'varz-builder' ) ) ].concat( networks.map( function ( n ) {
+				return h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: now.networks.indexOf( n[ 0 ] ) > -1, onchange: function ( e ) {
+					var list = now.networks.filter( function ( x ) {
+						return x !== n[ 0 ];
+					} );
+					// in the order of the list above
+					save( 'networks', networks.map( function ( x ) {
+						return x[ 0 ];
+					} ).filter( function ( x ) {
+						return x === n[ 0 ] ? e.target.checked : list.indexOf( x ) > -1;
+					} ) );
+				} } ), ' ' + n[ 1 ] ] );
+			} ), [
+				chk( 'text', __( 'Show the names', 'varz-builder' ) ),
+				h( 'p', { class: 'vzb-help' }, __( 'Plain links with the address of the page being viewed - no scripts from other sites.', 'varz-builder' ) ),
+			] );
+		} else {
+			title = __( 'Follow', 'varz-builder' );
+			var links = h( 'textarea', { rows: '6', spellcheck: 'false', onchange: function ( e ) {
+				save( 'links', e.target.value.trim() );
+			} } );
+			links.value = now.links;
+			fields = [
+				field( __( 'Profile links', 'varz-builder' ), links, __( 'One address per line - the icon comes from the address (mailto: and tel: too).', 'varz-builder' ) ),
+				sel( 'shape', __( 'Shape', 'varz-builder' ), [ [ 'round', __( 'Round', 'varz-builder' ) ], [ 'square', __( 'Square', 'varz-builder' ) ], [ 'plain', __( 'Icons only', 'varz-builder' ) ] ] ),
+				chk( 'brand', __( 'Brand colors', 'varz-builder' ) ),
+			];
+		}
+		return section( title, fields, true, 'auto-awesome' );
+	}
+
 	/* Posts element: settings in data-varz-posts (only what differs from the defaults) */
 
 	function postsSection( el ) {
@@ -3797,7 +3954,7 @@
 				return;
 			}
 			if ( ! click && v.type === 'file' ) {
-				say( __( 'A video file plays in "Video (click to play)" - switch the element below.', 'varz-builder' ), true );
+				say( __( 'A video file plays on click only - untick "Load at once" below.', 'varz-builder' ), true );
 				return;
 			}
 			if ( click ) {
@@ -3871,11 +4028,12 @@
 		} );
 		rows.push( field( __( 'Shape', 'varz-builder' ), ratio ) );
 
-		// one kind into the other: the link, title and shape go along
-		rows.push( h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+		// load at once (Video embed) <-> click to play: the link, title and shape go along
+		rows.push( h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: ! click, onchange: function ( e ) {
 			var v = videoInfo( click ? vid.link.getAttribute( 'href' ) : vid.frame.getAttribute( 'src' ) );
 			if ( ! v || ( click && v.type === 'file' ) ) {
-				say( __( 'Set a YouTube or Vimeo link first.', 'varz-builder' ), true );
+				say( click && v ? __( 'A video file plays on click only.', 'varz-builder' ) : __( 'Set a YouTube or Vimeo link first.', 'varz-builder' ), true );
+				e.target.checked = ! click;
 				return;
 			}
 			var name = title.value.trim() || __( 'Video', 'varz-builder' );
@@ -3892,9 +4050,852 @@
 			vid.box.replaceWith( next );
 			select( next );
 			commit();
-		} }, click ? __( 'Switch to Video embed', 'varz-builder' ) : __( 'Switch to Video (click to play)', 'varz-builder' ) ) ) );
+		} } ), __( 'Load at once (no click to play)', 'varz-builder' ) ] ) );
+		rows.push( h( 'p', { class: 'vzb-help' }, click
+			? __( 'Nothing loads from the video site until the visitor clicks play.', 'varz-builder' )
+			: __( 'The player loads with the page (its scripts and cookies too) - when it comes into view.', 'varz-builder' ) ) );
 
 		return section( click ? __( 'Video (click to play)', 'varz-builder' ) : __( 'Video embed', 'varz-builder' ), rows, true, 'smart-display' );
+	}
+
+	/* Map (click to load): a [data-vz-map] box - the settings are its attributes (VZB.components.map) */
+
+	function mapSection( el ) {
+		var M = VZB.components.map;
+		var box = el.closest && el.closest( '[data-vz-map]' );
+		if ( ! box || ! inRoot( box ) ) {
+			return null;
+		}
+		var o = M.read( box );
+		var eager = ! box.querySelector( 'button[data-varz-map]' ) && !! box.querySelector( 'iframe' );
+		var texts = function ( provider ) {
+			return { show: __( 'Show map', 'varz-builder' ), open: provider === 'google' ? __( 'Open in Google Maps', 'varz-builder' ) : __( 'Open in OpenStreetMap', 'varz-builder' ) };
+		};
+		var frameTitle = function () {
+			/* translators: %s: address */
+			return o.address ? sprintf( __( 'Map: %s', 'varz-builder' ), o.address ) : __( 'Map', 'varz-builder' );
+		};
+		var hint = h( 'p', { class: 'vzb-help' } );
+		var say = function () {
+			var missing = o.provider === 'google' ? ! o.address && ( o.lat === '' || o.lon === '' ) : o.lat === '' || o.lon === '';
+			hint.textContent = missing
+				? ( o.provider === 'google' ? __( 'Enter an address (or the latitude and longitude).', 'varz-builder' ) : __( 'OpenStreetMap needs the latitude and longitude - "Find" looks them up from the address.', 'varz-builder' ) )
+				: ( o.provider === 'google' ? __( 'Google Maps shows the address (the coordinates when it is empty).', 'varz-builder' ) : __( 'OpenStreetMap shows a marker at the latitude and longitude; the address is the text on the cover.', 'varz-builder' ) );
+			hint.style.color = missing ? '#e5484d' : '';
+		};
+		var field = function ( label, control, extra ) {
+			return h( 'div', { class: 'vzb-field' }, [ fieldLabel( label, control ), h( 'div', { class: 'vzb-input' }, [ control, extra || null ] ) ] );
+		};
+
+		// the settings -> the box: its attributes, then the iframe or the button, link and address text
+		var apply = function () {
+			[ [ 'data-vz-map', o.provider ], [ 'data-vz-lat', o.lat ], [ 'data-vz-lon', o.lon ], [ 'data-vz-zoom', Math.round( o.zoom ) ], [ 'data-vz-address', o.address ] ].forEach( function ( a ) {
+				box.setAttribute( a[ 0 ], String( a[ 1 ] ) );
+			} );
+			var frame = box.querySelector( 'iframe' );
+			var button = box.querySelector( 'button[data-varz-map]' );
+			if ( eager && frame ) {
+				frame.setAttribute( 'src', M.embedUrl( o ) );
+				frame.setAttribute( 'title', frameTitle() );
+			}
+			if ( button ) {
+				button.setAttribute( 'data-varz-map', M.embedUrl( o ) );
+				var panel = button.parentElement;
+				var link = panel.querySelector( 'a[href]' );
+				if ( link ) {
+					link.setAttribute( 'href', M.openUrl( o ) );
+					// the default text follows the provider; a text of one's own stays
+					if ( [ texts( 'osm' ).open, texts( 'google' ).open ].indexOf( link.textContent.trim() ) > -1 ) {
+						link.textContent = texts( o.provider ).open;
+					}
+				}
+				var p = panel.querySelector( 'p' );
+				if ( o.address && ! p ) {
+					p = parseNodes( '<p style="' + M.address + '"></p>' )[ 0 ];
+					panel.insertBefore( p, panel.firstChild );
+				}
+				if ( p && ! o.address ) {
+					p.remove();
+				} else if ( p ) {
+					p.textContent = o.address;
+				}
+			}
+			say();
+			commit();
+		};
+
+		var provider = h( 'select', null, [ [ 'osm', 'OpenStreetMap' ], [ 'google', 'Google Maps' ] ].map( function ( x ) {
+			return h( 'option', { value: x[ 0 ] }, x[ 1 ] );
+		} ) );
+		provider.value = o.provider;
+		provider.addEventListener( 'change', function () {
+			o.provider = provider.value;
+			apply();
+		} );
+
+		var address = h( 'input', { type: 'text', value: o.address } );
+		address.addEventListener( 'change', function () {
+			o.address = address.value.trim();
+			apply();
+		} );
+
+		var number = function ( key, min, max, step ) {
+			var input = h( 'input', { type: 'number', value: o[ key ], min: min, max: max, step: step } );
+			input.addEventListener( 'change', function () {
+				var n = parseFloat( input.value );
+				o[ key ] = isFinite( n ) ? Math.min( max, Math.max( min, n ) ) : ( key === 'zoom' ? 15 : '' );
+				input.value = o[ key ];
+				apply();
+			} );
+			return input;
+		};
+		var lat = number( 'lat', -85, 85, 'any' );
+		var lon = number( 'lon', -180, 180, 'any' );
+		var zoom = number( 'zoom', 1, 19, 1 );
+
+		// the coordinates of the address: one request to OpenStreetMap's search (Nominatim), only on this click
+		var find = h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+			if ( ! o.address ) {
+				hint.textContent = __( 'Enter an address first.', 'varz-builder' );
+				hint.style.color = '#e5484d';
+				return;
+			}
+			find.disabled = true;
+			fetch( 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent( o.address ) ).then( function ( r ) {
+				return r.json();
+			} ).then( function ( list ) {
+				if ( ! list || ! list[ 0 ] ) {
+					throw new Error( 'none' );
+				}
+				o.lat = Math.round( parseFloat( list[ 0 ].lat ) * 1e6 ) / 1e6;
+				o.lon = Math.round( parseFloat( list[ 0 ].lon ) * 1e6 ) / 1e6;
+				lat.value = o.lat;
+				lon.value = o.lon;
+				apply();
+			} ).catch( function () {
+				hint.textContent = __( 'Address not found - enter the coordinates (openstreetmap.org: right-click the place, "Show address").', 'varz-builder' );
+				hint.style.color = '#e5484d';
+			} ).then( function () {
+				find.disabled = false;
+			} );
+		} }, __( 'Find', 'varz-builder' ) );
+
+		var rows = [
+			field( __( 'Map', 'varz-builder' ), provider ),
+			field( __( 'Address', 'varz-builder' ), address ),
+			h( 'div', { class: 'vzb-btns' }, find ),
+			field( __( 'Latitude', 'varz-builder' ), lat ),
+			field( __( 'Longitude', 'varz-builder' ), lon ),
+			field( __( 'Zoom', 'varz-builder' ), zoom ),
+			hint,
+		];
+		say();
+
+		// cover image (a map screenshot, a photo of the place), as for the video - none: the address on the box color
+		if ( ! eager ) {
+			var img = box.querySelector( ':scope > img' );
+			var image = h( 'input', { type: 'text', value: img ? img.getAttribute( 'src' ) || '' : '', spellcheck: 'false' } );
+			var setImage = function ( src ) {
+				image.value = src;
+				if ( ! src ) {
+					if ( img ) {
+						img.remove();
+						img = null;
+					}
+				} else {
+					if ( ! img ) {
+						img = parseNodes( '<img src="" alt="" loading="lazy" style="' + M.image + '">' )[ 0 ];
+						box.insertBefore( img, box.firstChild );
+					}
+					img.setAttribute( 'src', src );
+					img.removeAttribute( 'srcset' );
+					img.removeAttribute( 'sizes' );
+				}
+				commit();
+			};
+			image.addEventListener( 'change', function () {
+				setImage( image.value.trim() );
+			} );
+			var imageButtons = [ h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+				setImage( '' );
+			} }, __( 'No image', 'varz-builder' ) ) ];
+			if ( window.wp && wp.media ) {
+				imageButtons.unshift( h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+					pickMedia( function ( src ) {
+						setImage( src );
+					} );
+				} }, __( 'Choose image', 'varz-builder' ) ) );
+			}
+			rows.push( field( __( 'Cover image', 'varz-builder' ), image ), h( 'div', { class: 'vzb-btns' }, imageButtons ) );
+		}
+
+		// the shape
+		var ratio = h( 'select', null, [ [ '', __( 'As set in Style', 'varz-builder' ) ], [ '16/9', '16:9' ], [ '4/3', '4:3' ], [ '1/1', '1:1' ], [ '21/9', '21:9' ] ].map( function ( x ) {
+			return h( 'option', { value: x[ 0 ] }, x[ 1 ] );
+		} ) );
+		var arNow = ( SA.toMap( SA.parse( box.getAttribute( 'style' ) ) )[ '--ar' ] || '' ).replace( /\s/g, '' );
+		ratio.value = [ '16/9', '4/3', '1/1', '21/9' ].indexOf( arNow ) > -1 ? arNow : '';
+		ratio.addEventListener( 'change', function () {
+			if ( ratio.value ) {
+				setDeclaration( box, '--ar', ratio.value );
+				commit();
+			}
+		} );
+		rows.push( field( __( 'Shape', 'varz-builder' ), ratio ) );
+
+		// load at once: the plain iframe (lazy) instead of the button - the box and its style stay
+		rows.push( h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: eager, onchange: function ( e ) {
+			var button = box.querySelector( 'button[data-varz-map]' );
+			var link = button && button.parentElement.querySelector( 'a[href]' );
+			var img = box.querySelector( ':scope > img' );
+			var t = texts( o.provider );
+			var next = parseNodes( M.html( Object.assign( {}, o, {
+				eager: e.target.checked,
+				title: frameTitle(),
+				image: img ? img.getAttribute( 'src' ) : '',
+				button: box.getAttribute( 'data-vz-button-style' ) || '',
+				texts: t,
+			} ) ) )[ 0 ];
+			next.setAttribute( 'style', box.getAttribute( 'style' ) || '' );
+			// the button's look and texts come back when the plain iframe turns into the button again
+			if ( button ) {
+				next.setAttribute( 'data-vz-button-style', button.getAttribute( 'style' ) || '' );
+				next.setAttribute( 'data-vz-texts', JSON.stringify( { show: button.textContent.trim(), open: link ? link.textContent.trim() : t.open } ) );
+			} else {
+				var saved = jsonAttr( box, 'data-vz-texts' );
+				var nb = next.querySelector( 'button[data-varz-map]' );
+				var nl = nb && nb.parentElement.querySelector( 'a[href]' );
+				var label = nb && ( nb.querySelector( ':scope > span:not([data-vz-icon])' ) || nb );
+				if ( label && saved.show ) {
+					label.textContent = saved.show;
+				}
+				if ( nl && saved.open ) {
+					nl.textContent = saved.open;
+				}
+				next.removeAttribute( 'data-vz-button-style' );
+				next.removeAttribute( 'data-vz-texts' );
+			}
+			box.replaceWith( next );
+			select( next );
+			commit();
+		} } ), __( 'Load at once (no "Show map" step)', 'varz-builder' ) ] ) );
+		rows.push( h( 'p', { class: 'vzb-help' }, eager
+			? __( 'The map site loads with the page (its cookies too) - when the map comes into view.', 'varz-builder' )
+			: __( 'Nothing loads from the map site until the visitor clicks "Show map".', 'varz-builder' ) ) );
+
+		return section( __( 'Map (click to load)', 'varz-builder' ), rows, true, 'map' );
+	}
+
+	/* Audio, PDF (click to load), Cookie / notice bar: [data-vz-audio], [data-vz-pdf], [data-vz-notice] (VZB.components, library.js) */
+
+	/** a file from the Media Library: type 'audio', 'application/pdf' ... -> done( attachment ) */
+	function pickFile( type, title, done ) {
+		var frame = wp.media( { title: title, library: { type: type }, multiple: false } );
+		frame.on( 'select', function () {
+			done( frame.state().get( 'selection' ).first().toJSON() );
+		} );
+		frame.open();
+	}
+
+	function panelField( label, control, extra ) {
+		return h( 'div', { class: 'vzb-field' }, [ fieldLabel( label, control ), h( 'div', { class: 'vzb-input' }, [ control, extra || null ] ) ] );
+	}
+
+	function audioSection( el ) {
+		var A = VZB.components.audio;
+		var box = el.closest && el.closest( 'figure[data-vz-audio]' );
+		var player = box && box.querySelector( 'audio' );
+		if ( ! player || ! inRoot( box ) ) {
+			return null;
+		}
+		var cap = box.querySelector( ':scope > figcaption' );
+		var part = function ( kind ) {
+			return cap ? cap.querySelector( kind === 'title' ? 'strong' : 'span' ) : null;
+		};
+		// the title is the player's accessible name too
+		var setText = function ( kind, value ) {
+			if ( value && ! cap ) {
+				cap = parseNodes( '<figcaption style="' + A.caption + '"></figcaption>' )[ 0 ];
+				box.insertBefore( cap, box.firstChild );
+			}
+			var node = part( kind );
+			if ( ! value && node ) {
+				node.remove();
+			} else if ( value ) {
+				if ( ! node ) {
+					node = parseNodes( kind === 'title' ? '<strong style="' + A.title + '"></strong>' : '<span style="' + A.text + '"></span>' )[ 0 ];
+					cap.insertBefore( node, kind === 'title' ? cap.firstChild : null );
+				}
+				node.textContent = value;
+			}
+			if ( kind === 'title' ) {
+				if ( value ) {
+					player.setAttribute( 'aria-label', value );
+				} else {
+					player.removeAttribute( 'aria-label' );
+				}
+			}
+			if ( cap && ! cap.children.length ) {
+				cap.remove();
+				cap = null;
+			}
+			commit();
+		};
+		var text = function ( kind ) {
+			var node = part( kind );
+			var input = h( 'input', { type: 'text', value: node ? node.textContent.trim() : '' } );
+			input.addEventListener( 'change', function () {
+				setText( kind, input.value.trim() );
+			} );
+			return input;
+		};
+		var title = text( 'title' );
+		var caption = text( 'caption' );
+
+		var src = h( 'input', { type: 'text', value: player.getAttribute( 'src' ) || '', placeholder: 'https://…/file.mp3', spellcheck: 'false' } );
+		var setSrc = function ( value ) {
+			src.value = value;
+			if ( value ) {
+				player.setAttribute( 'src', value );
+			} else {
+				player.removeAttribute( 'src' );
+			}
+			commit();
+		};
+		src.addEventListener( 'change', function () {
+			setSrc( src.value.trim() );
+		} );
+		var rows = [ panelField( __( 'Audio file', 'varz-builder' ), src ) ];
+		if ( window.wp && wp.media ) {
+			rows.push( h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+				pickFile( 'audio', __( 'Select audio', 'varz-builder' ), function ( att ) {
+					setSrc( att.url );
+					if ( ! title.value.trim() && att.title ) {
+						title.value = att.title;
+						setText( 'title', att.title );
+					}
+				} );
+			} }, __( 'Choose audio', 'varz-builder' ) ) ) );
+		}
+		rows.push(
+			panelField( __( 'Title', 'varz-builder' ), title ),
+			panelField( __( 'Caption', 'varz-builder' ), caption ),
+			h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: player.hasAttribute( 'loop' ), onchange: function ( e ) {
+				player.toggleAttribute( 'loop', e.target.checked );
+				commit();
+			} } ), __( 'Loop', 'varz-builder' ) ] ),
+			h( 'p', { class: 'vzb-help' }, __( 'The file loads only when the visitor presses play. MP3 plays in every browser; for speech, link a transcript in the caption.', 'varz-builder' ) )
+		);
+		return section( __( 'Audio', 'varz-builder' ), rows, true, 'music-note' );
+	}
+
+	function pdfSection( el ) {
+		var P = VZB.components.pdf;
+		var box = el.closest && el.closest( 'figure[data-vz-pdf]' );
+		var frameBox = box && box.querySelector( ':scope > div' );
+		if ( ! frameBox || ! inRoot( box ) ) {
+			return null;
+		}
+		var eager = !! frameBox.querySelector( 'object' );
+		var o = { src: box.getAttribute( 'data-vz-pdf' ) || '', title: box.getAttribute( 'data-vz-title' ) || '' };
+		var hint = h( 'p', { class: 'vzb-help' } );
+		var say = function () {
+			hint.textContent = o.src ? ( /\.pdf([?#]|$)/i.test( o.src ) ? '' : __( 'This address does not end in .pdf - browsers may download it instead of showing it.', 'varz-builder' ) ) : __( 'Choose a PDF from the Media Library (or enter its address).', 'varz-builder' );
+			hint.style.color = hint.textContent ? '#e5484d' : '';
+		};
+		var apply = function () {
+			box.setAttribute( 'data-vz-pdf', o.src );
+			if ( o.title ) {
+				box.setAttribute( 'data-vz-title', o.title );
+			} else {
+				box.removeAttribute( 'data-vz-title' );
+			}
+			box.querySelectorAll( 'a[download]' ).forEach( function ( a ) {
+				a.setAttribute( 'href', o.src );
+			} );
+			var obj = frameBox.querySelector( 'object' );
+			if ( obj ) {
+				obj.setAttribute( 'data', o.src );
+				if ( o.title ) {
+					obj.setAttribute( 'title', o.title );
+				} else {
+					obj.removeAttribute( 'title' );
+				}
+			}
+			var button = frameBox.querySelector( 'button[data-varz-pdf]' );
+			if ( button ) {
+				var panel = button.parentElement;
+				var p = panel.querySelector( ':scope > p' );
+				if ( o.title && ! p ) {
+					p = parseNodes( '<p style="' + P.title + '"></p>' )[ 0 ];
+					panel.insertBefore( p, panel.firstChild );
+				}
+				if ( p && ! o.title ) {
+					p.remove();
+				} else if ( p ) {
+					p.textContent = o.title;
+				}
+			}
+			say();
+			commit();
+		};
+
+		var src = h( 'input', { type: 'text', value: o.src, placeholder: 'https://…/file.pdf', spellcheck: 'false' } );
+		src.addEventListener( 'change', function () {
+			o.src = src.value.trim();
+			apply();
+		} );
+		var title = h( 'input', { type: 'text', value: o.title } );
+		title.addEventListener( 'change', function () {
+			o.title = title.value.trim();
+			apply();
+		} );
+		var rows = [ panelField( __( 'PDF file', 'varz-builder' ), src ) ];
+		if ( window.wp && wp.media ) {
+			rows.push( h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+				pickFile( 'application/pdf', __( 'Select PDF', 'varz-builder' ), function ( att ) {
+					o.src = src.value = att.url;
+					if ( ! o.title && att.title ) {
+						o.title = title.value = att.title;
+					}
+					apply();
+				} );
+			} }, __( 'Choose PDF', 'varz-builder' ) ) ) );
+		}
+		rows.push( hint, panelField( __( 'Title', 'varz-builder' ), title ) );
+		say();
+
+		// the shape of the viewer box (its height stays under 85% of the screen: --mah)
+		var shapes = [ [ '', __( 'As set in Style', 'varz-builder' ) ], [ '1/1.414', __( 'A4 portrait', 'varz-builder' ) ], [ '1.414/1', __( 'A4 landscape', 'varz-builder' ) ], [ '4/3', '4:3' ], [ '16/9', '16:9' ] ];
+		var ratio = h( 'select', null, shapes.map( function ( x ) {
+			return h( 'option', { value: x[ 0 ] }, x[ 1 ] );
+		} ) );
+		var arNow = ( SA.toMap( SA.parse( frameBox.getAttribute( 'style' ) ) )[ '--ar' ] || '' ).replace( /\s/g, '' );
+		ratio.value = shapes.some( function ( x ) {
+			return x[ 0 ] && x[ 0 ] === arNow;
+		} ) ? arNow : '';
+		ratio.addEventListener( 'change', function () {
+			if ( ratio.value ) {
+				setDeclaration( frameBox, '--ar', ratio.value );
+				commit();
+			}
+		} );
+		rows.push( panelField( __( 'Shape', 'varz-builder' ), ratio ) );
+
+		// load at once: an <object> with the download link inside instead of the button - the box style stays
+		rows.push( h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: eager, onchange: function ( e ) {
+			var link = box.querySelector( ':scope > figcaption a[download]' );
+			var button = frameBox.querySelector( 'button[data-varz-pdf]' );
+			var saved = jsonAttr( box, 'data-vz-texts' );
+			var label = button && ( button.querySelector( ':scope > span:not([data-vz-icon])' ) || button );
+			var next = parseNodes( P.html( {
+				src: o.src,
+				title: attr( o.title ),
+				eager: e.target.checked,
+				button: box.getAttribute( 'data-vz-button-style' ) || '',
+				texts: { show: attr( saved.show || __( 'Show PDF', 'varz-builder' ) ), download: attr( link ? link.textContent.trim() : __( 'Download PDF', 'varz-builder' ) ) },
+			} ) )[ 0 ];
+			next.setAttribute( 'style', box.getAttribute( 'style' ) || '' );
+			next.querySelector( ':scope > div' ).setAttribute( 'style', frameBox.getAttribute( 'style' ) || '' );
+			// the button's look and text come back when the object turns into the button again
+			if ( button ) {
+				next.setAttribute( 'data-vz-button-style', button.getAttribute( 'style' ) || '' );
+				next.setAttribute( 'data-vz-texts', JSON.stringify( { show: label.textContent.trim() } ) );
+			}
+			box.replaceWith( next );
+			select( next );
+			commit();
+		} } ), __( 'Load at once (no "Show PDF" step)', 'varz-builder' ) ] ) );
+		rows.push( h( 'p', { class: 'vzb-help' }, eager
+			? __( 'The PDF loads with the page. Use a file from the Media Library: for users without the unfiltered HTML permission WordPress keeps only those.', 'varz-builder' )
+			: __( 'Nothing of the file loads until the visitor clicks "Show PDF". The download link always works (phones often show only the first page).', 'varz-builder' ) ) );
+
+		return section( __( 'PDF (click to load)', 'varz-builder' ), rows, true, 'pdf' );
+	}
+
+	function noticeSection( el ) {
+		if ( cfg.standalone ) {
+			return null; // the trigger script is the plugin's
+		}
+		var bar = el.closest && el.closest( '[data-vz-notice]' );
+		if ( ! bar || ! inRoot( bar ) ) {
+			return null;
+		}
+		var link = bar.querySelector( 'a[href]' );
+		var rows = [];
+		if ( link ) {
+			var url = h( 'input', { type: 'text', value: link.getAttribute( 'href' ) || '', placeholder: 'https://', spellcheck: 'false' } );
+			var setUrl = function ( value ) {
+				url.value = value;
+				link.setAttribute( 'href', value || '#' );
+				commit();
+			};
+			url.addEventListener( 'change', function () {
+				setUrl( url.value.trim() );
+			} );
+			rows.push( panelField( __( 'Link', 'varz-builder' ), url ) );
+			if ( cfg.privacyUrl ) {
+				rows.push( h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+					setUrl( cfg.privacyUrl );
+				} }, __( 'Use the privacy policy page', 'varz-builder' ) ) ) );
+			}
+		}
+
+		var delayNow = /delay:\s*([\d.]+)/.exec( bar.getAttribute( 'data-vz-open' ) || '' );
+		var delay = h( 'input', { type: 'number', min: '0', step: '1', value: delayNow ? +delayNow[ 1 ] : 0, style: 'width:72px;' } );
+		var rep = bar.getAttribute( 'data-vz-open-repeat' ) || 'closed';
+		var days = /^days:([\d.]+)$/.exec( rep );
+		var labels = { closed: __( 'Until OK is clicked', 'varz-builder' ), days: __( 'Again after N days', 'varz-builder' ), session: __( 'Once per visit (browser session)', 'varz-builder' ) };
+		var repeat = h( 'select', null, Object.keys( labels ).map( function ( k ) {
+			return h( 'option', { value: k, selected: k === ( days ? 'days' : rep ) }, labels[ k ] );
+		} ) );
+		var daysN = h( 'input', { type: 'number', min: '1', step: '1', value: days ? +days[ 1 ] : 180, style: 'width:72px;' } );
+		var daysRow = panelField( __( 'Days', 'varz-builder' ), daysN );
+		var apply = function () {
+			bar.setAttribute( 'data-vz-open', 'delay:' + Math.max( 0, +delay.value || 0 ) );
+			if ( ! bar.getAttribute( 'data-vz-open-key' ) ) {
+				bar.setAttribute( 'data-vz-open-key', 'notice' );
+			}
+			var r = repeat.value === 'days' ? 'days:' + Math.max( 1, +daysN.value || 1 ) : repeat.value;
+			if ( r === 'closed' ) {
+				bar.removeAttribute( 'data-vz-open-repeat' );
+			} else {
+				bar.setAttribute( 'data-vz-open-repeat', r );
+			}
+			daysRow.hidden = repeat.value !== 'days';
+			commit();
+		};
+		[ delay, repeat, daysN ].forEach( function ( c ) {
+			c.addEventListener( 'change', apply );
+		} );
+		daysRow.hidden = ! days;
+		var again = h( 'p', { class: 'vzb-help' } );
+		rows.push(
+			h( 'label', { class: 'vzb-check' }, [ __( 'Show after seconds on the page:', 'varz-builder' ) + ' ', delay ] ),
+			panelField( __( 'Show', 'varz-builder' ), repeat ),
+			daysRow,
+			// a new memory name: everyone sees it again (after a change of the text, a new policy)
+			h( 'div', { class: 'vzb-btns' }, h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+				bar.setAttribute( 'data-vz-open-key', 'notice-' + Date.now().toString( 36 ) );
+				commit();
+				again.textContent = __( 'Done - visitors who clicked OK see it again (after you save).', 'varz-builder' );
+			} }, __( 'Show it again to everyone', 'varz-builder' ) ) ),
+			again,
+			h( 'p', { class: 'vzb-help' }, __( 'A notice, not a consent manager: it does not block scripts or cookies. When the law asks for consent before tracking, use a consent plugin. OK is remembered in the browser for the whole site (localStorage, no cookies). Not run in the builder - test on the page.', 'varz-builder' ) )
+		);
+		return section( __( 'Cookie / notice bar', 'varz-builder' ), rows, true, 'notice-bar' );
+	}
+
+	/* Popup / Side panel: opens by itself too (data-vz-open, data-vz-open-repeat - assets/vendor/src/varz-popup.js) */
+
+	function popupSection( el ) {
+		if ( cfg.standalone ) {
+			return null; // the trigger script is the plugin's: nothing would read the attributes
+		}
+		var box = el.closest && el.closest( '[role="dialog"][id]' );
+		if ( ! box && el.matches && el.matches( '.varz-modal, .varz-offcanvas' ) ) {
+			box = el.querySelector( ':scope > [role="dialog"][id]' );
+		}
+		if ( ! box || ! inRoot( box ) ) {
+			return null;
+		}
+		var now = { delay: null, scroll: null, exit: false };
+		( box.getAttribute( 'data-vz-open' ) || '' ).split( ',' ).forEach( function ( part ) {
+			var m = /^\s*(delay|scroll|exit)(?::\s*([\d.]+))?\s*$/.exec( part );
+			if ( m ) {
+				now[ m[ 1 ] ] = m[ 1 ] === 'exit' ? true : +m[ 2 ] || 0;
+			}
+		} );
+		var rep = box.getAttribute( 'data-vz-open-repeat' ) || 'closed';
+		var days = /^days:([\d.]+)$/.exec( rep );
+		var repeat = days ? 'days' : rep;
+
+		var num = function ( value, fallback, max ) {
+			return h( 'input', { type: 'number', min: '0', max: max || null, step: '1', value: value === null ? fallback : value, style: 'width:72px;' } );
+		};
+		var delayOn = h( 'input', { type: 'checkbox', checked: now.delay !== null } );
+		var delayN = num( now.delay, 5 );
+		var scrollOn = h( 'input', { type: 'checkbox', checked: now.scroll !== null } );
+		var scrollN = num( now.scroll, 50, 100 );
+		var exitOn = h( 'input', { type: 'checkbox', checked: now.exit } );
+		var labels = { closed: __( 'Until it is closed', 'varz-builder' ), page: __( 'Every page view', 'varz-builder' ), session: __( 'Once per visit (browser session)', 'varz-builder' ), days: __( 'Once every N days', 'varz-builder' ) };
+		var repeatSel = h( 'select', null, Object.keys( labels ).map( function ( k ) {
+			return h( 'option', { value: k, selected: k === repeat }, labels[ k ] );
+		} ) );
+		var daysN = num( days ? +days[ 1 ] : null, 7 );
+		var daysRow = h( 'div', { class: 'vzb-field' }, [ fieldLabel( __( 'Days', 'varz-builder' ), daysN ), h( 'div', { class: 'vzb-input' }, [ daysN ] ) ] );
+
+		var apply = function () {
+			var parts = [];
+			if ( delayOn.checked ) {
+				parts.push( 'delay:' + Math.max( 0, +delayN.value || 0 ) );
+			}
+			if ( scrollOn.checked ) {
+				parts.push( 'scroll:' + Math.min( 100, Math.max( 0, +scrollN.value || 0 ) ) );
+			}
+			if ( exitOn.checked ) {
+				parts.push( 'exit' );
+			}
+			daysRow.hidden = repeatSel.value !== 'days';
+			if ( parts.length ) {
+				box.setAttribute( 'data-vz-open', parts.join( ',' ) );
+				var r = repeatSel.value === 'days' ? 'days:' + Math.max( 1, +daysN.value || 1 ) : repeatSel.value;
+				if ( r === 'closed' ) {
+					box.removeAttribute( 'data-vz-open-repeat' );
+				} else {
+					box.setAttribute( 'data-vz-open-repeat', r );
+				}
+			} else {
+				box.removeAttribute( 'data-vz-open' );
+				box.removeAttribute( 'data-vz-open-repeat' );
+			}
+			commit();
+		};
+		[ delayOn, delayN, scrollOn, scrollN, exitOn, repeatSel, daysN ].forEach( function ( c ) {
+			c.addEventListener( 'change', apply );
+		} );
+		daysRow.hidden = repeat !== 'days';
+		var check = function ( input, text, extra ) {
+			return h( 'label', { class: 'vzb-check' }, [ input, text, extra || null ] );
+		};
+		var rows = [
+			check( delayOn, __( 'After seconds on the page:', 'varz-builder' ) + ' ', delayN ),
+			check( scrollOn, __( 'After scrolling this % of the page:', 'varz-builder' ) + ' ', scrollN ),
+			check( exitOn, __( 'When the pointer leaves the window (exit intent, desktop)', 'varz-builder' ) ),
+			h( 'div', { class: 'vzb-field' }, [ fieldLabel( __( 'Show', 'varz-builder' ), repeatSel ), h( 'div', { class: 'vzb-input' }, [ repeatSel ] ) ] ),
+			daysRow,
+			h( 'p', { class: 'vzb-help' }, __( 'Its button opens it too. Not in the builder - test on the page. Never two at once; remembered in the browser (no cookies).', 'varz-builder' ) ),
+		];
+		return section( __( 'Open automatically', 'varz-builder' ), rows, !! box.getAttribute( 'data-vz-open' ), 'popup' );
+	}
+
+	/* Counter, countdown, before / after: their settings are attributes and parts of the box (VZB.components) */
+
+	function boxField( label, control, extra ) {
+		return h( 'div', { class: 'vzb-field' }, [ fieldLabel( label, control ), h( 'div', { class: 'vzb-input' }, [ control, extra || null ] ) ] );
+	}
+
+	function textInput( value, onChange ) {
+		var input = h( 'input', { type: 'text', value: value } );
+		input.addEventListener( 'change', function () {
+			onChange( input.value.trim(), input );
+			commit();
+		} );
+		return input;
+	}
+
+	/** counter: the number is the text of [data-vz-count], prefix / suffix the spans next to it */
+	function counterSection( el ) {
+		var box = el.closest && el.closest( '[data-varz-counter]' );
+		var count = box && box.querySelector( '[data-vz-count]' );
+		if ( ! count || ! inRoot( box ) ) {
+			return null;
+		}
+		var side = function ( before ) {
+			var s = before ? count.previousElementSibling : count.nextElementSibling;
+			return s && s.tagName === 'SPAN' ? s : null;
+		};
+		var setSide = function ( before, value ) {
+			var s = side( before );
+			if ( ! value ) {
+				if ( s ) {
+					s.remove();
+				}
+				return;
+			}
+			if ( ! s ) {
+				s = count.ownerDocument.createElement( 'span' );
+				count.parentNode.insertBefore( s, before ? count : count.nextSibling );
+			}
+			s.textContent = value;
+		};
+		var duration = h( 'input', { type: 'number', min: 0.1, max: 10, step: 0.1, value: ( parseInt( box.getAttribute( 'data-vz-duration' ), 10 ) || 2000 ) / 1000 } );
+		duration.addEventListener( 'change', function () {
+			var n = Math.min( 10, Math.max( 0.1, parseFloat( duration.value ) || 2 ) );
+			duration.value = n;
+			box.setAttribute( 'data-vz-duration', String( Math.round( n * 1000 ) ) );
+			commit();
+		} );
+		return section( __( 'Counter', 'varz-builder' ), [
+			boxField( __( 'Number', 'varz-builder' ), textInput( count.textContent, function ( v, input ) {
+				count.textContent = v || '0';
+				input.value = count.textContent;
+			} ) ),
+			boxField( __( 'Prefix', 'varz-builder' ), textInput( side( true ) ? side( true ).textContent : '', function ( v ) {
+				setSide( true, v );
+			} ) ),
+			boxField( __( 'Suffix', 'varz-builder' ), textInput( side( false ) ? side( false ).textContent : '', function ( v ) {
+				setSide( false, v );
+			} ) ),
+			boxField( __( 'Duration (seconds)', 'varz-builder' ), duration ),
+			h( 'p', { class: 'vzb-help' }, __( 'The number on the page is the real one: it counts up from 0 when it comes into view (not for visitors who prefer reduced motion). Thousands and decimal marks stay as written: 1,200 / 1.200 / 4.5.', 'varz-builder' ) ),
+		], true, 'stats' );
+	}
+
+	/** countdown: data-varz-countdown = the moment with its offset, data-vz-zone = "site" or the offset */
+	function countdownSection( el ) {
+		var CD = VZB.components.countdown;
+		var box = el.closest && el.closest( '[data-varz-countdown]' );
+		if ( ! box || ! inRoot( box ) ) {
+			return null;
+		}
+		var value = box.getAttribute( 'data-varz-countdown' ) || '';
+		var now = {
+			date: /^\d{4}-\d\d-\d\d/.test( value ) ? value.slice( 0, 10 ) : new Date().toISOString().slice( 0, 10 ),
+			time: /T\d\d:\d\d/.test( value ) ? value.slice( 11, 16 ) : '00:00',
+			zone: box.getAttribute( 'data-vz-zone' ) || 'site',
+		};
+		var siteZone = window.varzBuilderTimezone || 'UTC';
+		var apply = function () {
+			var offset = CD.offset( now.zone === 'site' ? siteZone : now.zone, now.date, now.time );
+			box.setAttribute( 'data-varz-countdown', now.date + 'T' + now.time + ':00' + offset );
+			box.setAttribute( 'data-vz-zone', now.zone );
+			/* translators: %s: date and time */
+			box.setAttribute( 'aria-label', sprintf( __( 'Countdown to %s', 'varz-builder' ), now.date + ' ' + now.time ) );
+			commit();
+		};
+		var input = function ( type, key ) {
+			var i = h( 'input', { type: type, value: now[ key ], required: true } );
+			i.addEventListener( 'change', function () {
+				if ( i.value ) {
+					now[ key ] = i.value.slice( 0, type === 'time' ? 5 : 10 );
+					apply();
+				}
+			} );
+			return i;
+		};
+		// fixed offsets: every hour, plus the half / three-quarter hours in use
+		var offsets = [];
+		for ( var m = -12 * 60; m <= 14 * 60; m += 60 ) {
+			offsets.push( m );
+		}
+		offsets = offsets.concat( [ -570, -210, 210, 270, 330, 345, 390, 525, 570, 630, 765, 825 ] ).sort( function ( a, b ) {
+			return a - b;
+		} );
+		var zone = h( 'select', null, [ h( 'option', { value: 'site' }, sprintf( /* translators: %s: time zone, e.g. Europe/Kyiv */ __( 'Site time zone (%s)', 'varz-builder' ), siteZone ) ) ].concat( offsets.map( function ( min ) {
+			var a = Math.abs( min );
+			var o = ( min < 0 ? '-' : '+' ) + String( Math.floor( a / 60 ) ).padStart( 2, '0' ) + ':' + String( a % 60 ).padStart( 2, '0' );
+			return h( 'option', { value: o }, 'UTC' + o );
+		} ) ) );
+		zone.value = now.zone;
+		if ( zone.value !== now.zone ) {
+			zone.append( h( 'option', { value: now.zone }, 'UTC' + now.zone ) );
+			zone.value = now.zone;
+		}
+		zone.addEventListener( 'change', function () {
+			now.zone = zone.value;
+			apply();
+		} );
+
+		var end = box.querySelector( '[data-vz-countdown-end]' );
+		var endText = textInput( end ? end.textContent : '', function ( v ) {
+			if ( ! end ) {
+				end = parseNodes( '<p data-vz-countdown-end style="' + CD.end + '"></p>' )[ 0 ];
+				box.append( end );
+			}
+			end.textContent = v;
+		} );
+
+		// units: a unit left out rolls into the next larger one (no days: 50 hours)
+		var labels = { days: __( 'Days', 'varz-builder' ), hours: __( 'Hours', 'varz-builder' ), minutes: __( 'Minutes', 'varz-builder' ), seconds: __( 'Seconds', 'varz-builder' ) };
+		var unitOf = function ( u ) {
+			var n = box.querySelector( '[data-vz-unit="' + u + '"]' );
+			return n ? n.parentElement : null;
+		};
+		var units = h( 'div', { class: 'vzb-btns' }, CD.units.map( function ( u ) {
+			return h( 'label', { class: 'vzb-check' }, [ h( 'input', { type: 'checkbox', checked: !! unitOf( u ), onchange: function ( e ) {
+				var shown = CD.units.filter( unitOf );
+				if ( ! e.target.checked ) {
+					// at least one stays
+					if ( shown.length < 2 ) {
+						e.target.checked = true;
+						return;
+					}
+					unitOf( u ).remove();
+				} else if ( ! unitOf( u ) ) {
+					var next = CD.units.slice( CD.units.indexOf( u ) + 1 ).map( unitOf ).filter( Boolean )[ 0 ];
+					var row = ( unitOf( shown[ 0 ] ) || {} ).parentElement;
+					var part = parseNodes( CD.unitHtml( u, labels[ u ] ) )[ 0 ];
+					if ( next ) {
+						row.insertBefore( part, next );
+					} else {
+						row.append( part );
+					}
+				}
+				// the selection may have been in the removed unit
+				select( box, true );
+				commit();
+			} } ), labels[ u ] ] );
+		} ) );
+
+		return section( __( 'Countdown', 'varz-builder' ), [
+			boxField( __( 'Date', 'varz-builder' ), input( 'date', 'date' ) ),
+			boxField( __( 'Time', 'varz-builder' ), input( 'time', 'time' ) ),
+			boxField( __( 'Time zone', 'varz-builder' ), zone ),
+			boxField( __( 'Text at the end', 'varz-builder' ), endText ),
+			h( 'p', { class: 'vzb-help' }, __( 'Shown instead of the numbers when the time is up (empty: the zeros stay). Hidden while editing.', 'varz-builder' ) ),
+			boxField( __( 'Show', 'varz-builder' ), units ),
+			h( 'p', { class: 'vzb-help' }, __( 'Every visitor counts to the same moment, whatever their own time zone. Screen readers read the time left when they reach it - it is not announced every second.', 'varz-builder' ) ),
+		], true, 'timer' );
+	}
+
+	/** before / after: the two images, their labels and where the divider starts (--vzb-split) */
+	function compareSection( el ) {
+		var box = el.closest && el.closest( '[data-varz-compare]' );
+		if ( ! box || ! inRoot( box ) ) {
+			return null;
+		}
+		var rows = [];
+		[ [ 'before', __( 'Before image', 'varz-builder' ) ], [ 'after', __( 'After image', 'varz-builder' ) ] ].forEach( function ( x ) {
+			var img = box.querySelector( 'img[data-vz-' + x[ 0 ] + ']' );
+			if ( ! img ) {
+				return;
+			}
+			var src = textInput( img.getAttribute( 'src' ) || '', function ( v ) {
+				img.setAttribute( 'src', v );
+				img.removeAttribute( 'srcset' );
+				img.removeAttribute( 'sizes' );
+			} );
+			src.spellcheck = false;
+			var pick = window.wp && wp.media ? h( 'button', { type: 'button', class: 'vzb-btn', onclick: function () {
+				pickMedia( function ( url ) {
+					src.value = url;
+					img.setAttribute( 'src', url );
+					img.removeAttribute( 'srcset' );
+					img.removeAttribute( 'sizes' );
+					commit();
+				} );
+			} }, __( 'Choose image', 'varz-builder' ) ) : null;
+			rows.push( boxField( x[ 1 ], src ) );
+			if ( pick ) {
+				rows.push( h( 'div', { class: 'vzb-btns' }, pick ) );
+			}
+			rows.push( boxField( __( 'Alt text', 'varz-builder' ), textInput( img.getAttribute( 'alt' ) || '', function ( v ) {
+				img.setAttribute( 'alt', v );
+			} ) ) );
+		} );
+		[ [ 'before', __( 'Before label', 'varz-builder' ) ], [ 'after', __( 'After label', 'varz-builder' ) ] ].forEach( function ( x ) {
+			var label = box.querySelector( '[data-vz-label="' + x[ 0 ] + '"]' );
+			if ( label ) {
+				rows.push( boxField( x[ 1 ], textInput( label.textContent, function ( v ) {
+					label.textContent = v;
+				} ) ) );
+			}
+		} );
+		var split = parseFloat( SA.toMap( SA.parse( box.getAttribute( 'style' ) ) )[ '--vzb-split' ] );
+		var start = h( 'input', { type: 'number', min: 0, max: 100, step: 1, value: isFinite( split ) ? split : 50 } );
+		start.addEventListener( 'change', function () {
+			var n = Math.min( 100, Math.max( 0, Math.round( parseFloat( start.value ) ) || 0 ) );
+			start.value = n;
+			setDeclaration( box, '--vzb-split', n + '%' );
+			commit();
+		} );
+		rows.push( boxField( __( 'Divider at (%)', 'varz-builder' ), start ) );
+		rows.push( boxField( __( 'Slider name', 'varz-builder' ), textInput( box.getAttribute( 'data-vz-label' ) || '', function ( v ) {
+			box.setAttribute( 'data-vz-label', v );
+		} ) ) );
+		rows.push( h( 'p', { class: 'vzb-help' }, __( 'Use two images of the same size. Visitors drag the divider or move it with the arrow keys; screen readers announce the slider by its name.', 'varz-builder' ) ) );
+		return section( __( 'Before / after', 'varz-builder' ), rows, true, 'compare' );
 	}
 
 	/* Display conditions: data-varz-show (the rule types: VZB.conditions, assets/js/conditions.js) */
@@ -4092,8 +5093,8 @@
 		if ( tag === 'img' ) {
 			general.push( attrField( el, 'alt', 'alt', { keepEmpty: true } ) );
 		}
-		// a video (or a part of one): its link, title, cover and shape first
-		var videoPanel = videoSection( el );
+		// a video, map, audio, PDF or notice bar (or a part of one): its settings first
+		var videoPanel = videoSection( el ) || mapSection( el ) || audioSection( el ) || pdfSection( el ) || noticeSection( el ) || counterSection( el ) || countdownSection( el ) || compareSection( el );
 		if ( videoPanel ) {
 			panel.append( videoPanel );
 		}
@@ -4102,6 +5103,10 @@
 		// dynamic: the posts element's settings (its wrapper styles: the Style panel)
 		if ( el.hasAttribute( 'data-varz-posts' ) ) {
 			panel.append( postsSection( el ) );
+		}
+		// TOC, breadcrumbs, share, follow
+		if ( dynamicType( el ) ) {
+			panel.append( dynamicSection( el ) );
 		}
 		// a form: where it sends to, its messages (VARZ > Settings > Forms)
 		if ( el.matches( 'form[data-varz-form]' ) ) {
@@ -4115,6 +5120,12 @@
 		var conditions = conditionsSection( el );
 		if ( conditions ) {
 			panel.append( conditions );
+		}
+
+		// a popup / side panel: timer, scroll, exit intent
+		var auto = popupSection( el );
+		if ( auto ) {
+			panel.append( auto );
 		}
 
 		//VARZ interactions (varz.js): a simple model over the data-vz-* attributes, raw fields under Advanced
@@ -4622,20 +5633,30 @@
 		var fonts = g.fontsUrl();
 		var html = S.history[ S.hIndex ].html;
 		var scripts = '<script src="' + cfg.varzJs + '"></script>\n';
-		Object.keys( cfg.varzComponents || {} ).forEach( function ( name ) {
-			if ( html.indexOf( 'data-varz-' + name ) > -1 ) {
-				var c = cfg.varzComponents[ name ];
-				scripts += '<script src="' + c[ 0 ] + '"></script>\n' + ( c[ 1 ] ? '<script>' + c[ 1 ] + '</script>\n' : '' );
+		var styles = '';
+		var inline = function ( code ) {
+			return code ? '<script>' + code + '</script>\n' : '';
+		};
+		// the scripts and styles of the components the page uses (the same list the site loads them by)
+		( cfg.exportAssets || [] ).forEach( function ( a ) {
+			if ( new RegExp( a.marker + '(?![\\w-])' ).test( html ) ) {
+				a.scripts.forEach( function ( js ) {
+					scripts += inline( js.before ) + '<script src="' + js.src + '"></script>\n' + inline( js.after );
+				} );
+				a.styles.forEach( function ( href ) {
+					styles += '<link rel="stylesheet" href="' + href + '">\n';
+				} );
 			}
 		} );
 		// WordPress-only parts: they need the site (a note for whoever opens the file)
-		var needsWp = /data-varz-posts|data-varz-form/.test( html ) ? '<!-- ' + __( 'Exported from VARZ Builder. Post lists and contact forms work only on the WordPress site.', 'varz-builder' ).replace( /--/g, '-' ) + ' -->\n' : '';
+		var needsWp = /data-varz-(posts|form|toc|breadcrumbs|share|follow)\b/.test( html ) ? '<!-- ' + __( 'Exported from VARZ Builder. Post lists, contact forms, tables of contents, breadcrumbs, share and follow links work only on the WordPress site.', 'varz-builder' ).replace( /--/g, '-' ) + ' -->\n' : '';
 		return '<!doctype html>\n<html lang="' + ( d.documentElement.lang || 'en' ) + '">\n<head>\n<meta charset="UTF-8">\n' +
 			'<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
 			'<title>' + ( S.title || '' ).replace( /</g, '&lt;' ) + '</title>\n' + needsWp +
 			'<link rel="stylesheet" href="' + cfg.varzCss + '">\n' +
 			( cfg.tokensUrl ? '<link rel="stylesheet" href="' + cfg.tokensUrl + '">\n' : '' ) +
 			( fonts ? '<link rel="stylesheet" href="' + fonts + '">\n' : '' ) +
+			styles +
 			( g.compile() ? '<style>' + g.compile() + '</style>\n' : '' ) +
 			'</head>\n<body style="--bgc:var(--vz-c-bg);--c:var(--vz-c-font);">\n' + html + '\n' + scripts + '</body>\n</html>\n';
 	}

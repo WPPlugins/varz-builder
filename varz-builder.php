@@ -3,7 +3,7 @@
  * Plugin Name: VARZ Builder
  * Plugin URI: https://varz.dev/wordpress/varz-builder/
  * Description: Responsive pages without extra CSS: a visual builder that writes every style into the HTML as VARZ CSS variables - one small framework file covers them all. Nothing is generated or compiled, no post meta.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Author: VARZ team, the ExS team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'VARZ_BUILDER_VERSION', '1.1.0' );
+define( 'VARZ_BUILDER_VERSION', '1.1.1' );
 define( 'VARZ_BUILDER_FILE', __FILE__ );
 define( 'VARZ_BUILDER_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VARZ_BUILDER_URL', plugin_dir_url( __FILE__ ) );
@@ -63,9 +63,10 @@ require VARZ_BUILDER_DIR . 'includes/conditions.php';
 $varz_builder_admin = is_admin();
 $varz_builder_rest  = varz_builder_is_rest_request();
 
-// front end and REST: the contact form (its script, its endpoint)
+// front end and REST: the contact form (its script, its endpoint), the dynamic elements (TOC, breadcrumbs, share ...)
 if ( ! $varz_builder_admin ) {
 	require VARZ_BUILDER_DIR . 'includes/forms.php';
+	require VARZ_BUILDER_DIR . 'includes/dynamic-elements.php';
 }
 // block editor (admin) and the REST requests it makes (block patterns): blocks, patterns
 if ( $varz_builder_admin || $varz_builder_rest ) {
