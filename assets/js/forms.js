@@ -3,7 +3,8 @@
  * fetched right before sending (/form/token).
  * Texts come from the form: data-varz-form-success / data-varz-form-error (else VARZ > Settings > Forms), shown
  * in [data-varz-form-status]; data-varz-form-to="key" picks a recipient from the settings.
- * The form gets class "vz" while sending - style it with .vz state props.
+ * While sending the status shows data-varz-form-sending (else "Sending..."), the submit button a spinner
+ * (includes/forms.php) and the form gets class "vz" - style it with .vz state props.
  */
 ( function ( cfg ) {
 	'use strict';
@@ -50,6 +51,9 @@
 		form.setAttribute( 'aria-busy', 'true' );
 		if ( button ) {
 			button.disabled = true;
+		}
+		if ( status ) {
+			status.textContent = form.getAttribute( 'data-varz-form-sending' ) || cfg.sending || '';
 		}
 		function done( ok, text ) {
 			form.classList.remove( 'vz' );

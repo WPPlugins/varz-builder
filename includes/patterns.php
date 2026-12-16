@@ -2,7 +2,7 @@
 /**
  * Shipped VARZ patterns: plain VARZ markup, available in two places -
  * - block editor inserter (category "VARZ library"), wrapped in a "VARZ content" block;
- * - builder Add panel ("Patterns" groups), inserted as markup.
+ * - builder Library window, Patterns tab (includes/library.php), inserted as markup.
  *
  * One file per pattern in patterns/, returning [ title, description, category, keywords, icon, html ].
  * Themes and plugins add or change patterns with the varz_builder_patterns filter (optional
@@ -91,29 +91,8 @@ add_action( 'init', function () {
 			'description' => $pattern['description'] ?? '',
 			'categories'  => [ $category ],
 			'keywords'    => $pattern['keywords'] ?? [],
-			// block editor: the site's form of the names (the builder gets them plain - varz_builder_patterns_for_editor())
+			// block editor: the site's form of the names (the builder gets them plain - varz_builder_library_patterns())
 			'content'     => "<!-- wp:varz/content -->\n" . varz_builder_site_html( trim( $pattern['html'] ) ) . "\n<!-- /wp:varz/content -->",
 		] );
 	}
 }, 20 );
-
-/**
- * Builder: patterns as Add panel items, grouped by category.
- */
-function varz_builder_patterns_for_editor(): array {
-	$out = [];
-	foreach ( varz_builder_patterns() as $slug => $pattern ) {
-		if ( ! empty( $pattern['needs_html'] ) && ! current_user_can( 'unfiltered_html' ) ) {
-			continue;
-		}
-		$out[] = [
-			'id'    => $slug,
-			'title' => $pattern['title'],
-			/* translators: %s: pattern category, e.g. "Forms" */
-			'group' => sprintf( __( 'Patterns: %s', 'varz-builder' ), $pattern['category'] ?? __( 'Sections', 'varz-builder' ) ),
-			'icon'  => $pattern['icon'] ?? 'stacks',
-			'html'  => trim( $pattern['html'] ),
-		];
-	}
-	return $out;
-}

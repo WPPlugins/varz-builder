@@ -58,7 +58,9 @@ function varz_builder_prefixed(): bool {
  * The builder canvas works with plain names on every site (canvas.php converts a prefixed page to plain).
  */
 function varz_builder_in_canvas(): bool {
-	return function_exists( 'varz_builder_canvas_post_id' ) && varz_builder_canvas_post_id();
+	return ( function_exists( 'varz_builder_canvas_post_id' ) && varz_builder_canvas_post_id() )
+		// the Library's previews (includes/library.php): plain names too
+		|| ( function_exists( 'varz_builder_is_library_preview' ) && varz_builder_is_library_preview() );
 }
 
 /**

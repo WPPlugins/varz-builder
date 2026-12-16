@@ -283,7 +283,7 @@
 		return { kind: m[ 1 ], strength: Math.max( 0, Math.min( 100, Math.round( OVERLAY_FILTERS[ m[ 1 ] ].read( m[ 2 ] ) ) ) ) };
 	}
 	var COLUMN_STYLE = vzSite( '--d:flex;--fld:column;--g:12px' );
-	var CONTAINER_STYLE = vzSite( '--maw:var(--vz-container-maw, 1200px);--m:0 auto;--p:0 var(--vz-container-p, 20px)' );
+	var CONTAINER_STYLE = vzSite( '--maw:var(--vz-container-maw, 1200px);--m:0 auto;--p:var(--vz-container-p, 0 20px)' );
 
 	/**
 	 * Container block definition.

@@ -4,7 +4,7 @@ Tags: page builder, visual editor, css framework, varz
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -105,6 +105,18 @@ The plugin connects to these services only when a user acts on the matching feat
 6. VARZ blocks in the block editor with their own style panel - and the full builder one click away.
 
 == Changelog ==
+
+= 1.2.0 =
+* **New: Library window** in the builder - open it with the **Library** button at the top of the Add panel, or **Add from library** on an empty page. Three tabs: **Sections**, **Pages** and **Patterns**, with categories and search. Every item is a live preview of its real markup in your site's own styles (theme, colors, fonts, dark scheme); click one for a large preview at Desktop, Tablet or Phone width, then **Insert** - or double-click to insert at once. Keyboard usable, Esc closes.
+* **New: 24 ready-made sections** that belong to the plugin and work with any theme: heroes, page header, services, feature details, values, process steps, stats, story, team, pricing, testimonials, quote, client logos, scrolling words band, FAQ, calls to action, contact with form, contact details and map. They use your theme's colors (light and dark scheme), icons you can change in the Element tab, and placeholder logos and avatars instead of photos.
+* **New: 5 page layouts** made from the sections - Home, About, Services, Contact and Landing page. Inserting a page on a page that already has content asks whether to add it at the end or replace the content (one undo step either way).
+* Patterns (the plugin's and the ones a theme adds) moved from the Add panel to the Library's Patterns tab, with previews. The builder no longer loads them with the editor: the Library asks the server for its content the first time it opens, so the editor starts lighter. The block editor's patterns are unchanged.
+* For developers: the `varz_builder_library_sections`, `varz_builder_library_pages` and `varz_builder_library_categories` filters add sections, pages and categories.
+* Forms: while a message is being sent, the submit button shows a spinner and the status line says "Sending..." (also read out by screen readers) - before, nothing showed until the reply came. A form's own text: data-varz-form-sending.
+* Fixed: the Container block (block editor) has the container's side padding - it read the design token as one value and got none at the sides, 20px at the bottom instead.
+* Fixed: forms outside the page content (widgets, synced patterns, popups, theme parts) send too - the form script now loads wherever a form is printed, once per page.
+* Fixed: the scrolling logo strip with reduced motion (animations turned off): a still row the visitor can scroll sideways when it is wider than the screen (centered when it fits) - before, it was cut off on phones.
+* Fixed: the strip's "Pause animation" checkbox takes the section's text color (it was grey, hard to read on colored or dark backgrounds).
 
 = 1.1.1 =
 * **New: Audio, PDF (click to load) and Cookie / notice bar elements.** Audio uses the browser's own player and loads the file only on play. PDF shows a "Show PDF" button and loads nothing before the click; a download link stays under it. The notice bar sits at the bottom of the page until the visitor clicks OK, and the browser remembers that for the whole site (localStorage, no cookies). It is a notice, not a consent manager: it blocks no scripts.

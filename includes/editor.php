@@ -64,11 +64,14 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 	wp_register_script( 'varz-builder-library', $url . 'js/library.js', [ 'wp-i18n', 'varz-builder-tokens', 'varz-builder-components' ], $ver, true );
 	// the countdown element: the site's time zone ("Europe/Kyiv" or "+02:00") turns its date into a moment
 	wp_add_inline_script( 'varz-builder-components', 'window.varzBuilderTimezone=' . wp_json_encode( wp_timezone_string() ) . ';', 'before' );
+	// the Library window (sections, pages, patterns - asked for from the server when it first opens)
+	wp_enqueue_style( 'varz-builder-library-window', $url . 'css/library-window.css', [ 'varz-builder-editor' ], $ver );
+	wp_register_script( 'varz-builder-library-window', $url . 'js/library-window.js', [ 'wp-i18n', 'varz-builder-icons' ], $ver, true );
 	wp_register_script( 'varz-builder-global', $url . 'js/global.js', [ 'wp-i18n', 'varz-builder-props', 'varz-builder-style-attr', 'varz-builder-tokens' ], $ver, true );
 	wp_enqueue_script(
 		'varz-builder-editor',
 		$url . 'js/editor.js',
-		[ 'wp-i18n', 'varz-builder-icons', 'varz-builder-markdown', 'varz-builder-style-attr', 'varz-builder-button-icon', 'varz-builder-props', 'varz-builder-library', 'varz-builder-global', 'varz-builder-value-editors', 'media-editor' ],
+		[ 'wp-i18n', 'varz-builder-icons', 'varz-builder-markdown', 'varz-builder-style-attr', 'varz-builder-button-icon', 'varz-builder-props', 'varz-builder-library', 'varz-builder-library-window', 'varz-builder-global', 'varz-builder-value-editors', 'media-editor' ],
 		$ver,
 		true
 	);
@@ -79,7 +82,7 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 	wp_localize_script( 'varz-builder-editor', 'varzBuilderPosts', $posts_data );
 	wp_localize_script( 'varz-builder-blocks', 'varzBuilderPosts', $posts_data );
 	// JavaScript translations (languages/plugins/varz-builder-{locale}-{hash}.json)
-	foreach ( [ 'varz-builder-props', 'varz-builder-library', 'varz-builder-global', 'varz-builder-editor' ] as $handle ) {
+	foreach ( [ 'varz-builder-props', 'varz-builder-library', 'varz-builder-library-window', 'varz-builder-global', 'varz-builder-editor' ] as $handle ) {
 		wp_set_script_translations( $handle, 'varz-builder' );
 	}
 
@@ -135,7 +138,11 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 		'settings'     => varz_builder_settings(),
 		'breakpoints'  => varz_builder_breakpoint_keys(),
 		'tokensUrl'    => varz_builder_settings()['tokens'] ? varz_builder_tokens_url() : '',
-		'patterns'     => varz_builder_patterns_for_editor(),
+		// the Library window: its data (REST, when it first opens) and the previews' document
+		'library'      => [
+			'url'     => rest_url( 'varz-builder/v1/library' ),
+			'preview' => varz_builder_library_preview_url(),
+		],
 		'icons'        => varz_builder_editor_icons(),
 		// forms: the recipients' keys and names only (addresses stay on the server)
 		'formRecipients' => array_map( fn( $r ) => [ 'key' => $r['key'], 'label' => $r['label'] ? $r['label'] : $r['key'] ], varz_builder_forms_settings()['recipients'] ),

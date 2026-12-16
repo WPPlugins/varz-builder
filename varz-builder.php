@@ -3,7 +3,7 @@
  * Plugin Name: VARZ Builder
  * Plugin URI: https://varz.dev/wordpress/varz-builder/
  * Description: Responsive pages without extra CSS: a visual builder that writes every style into the HTML as VARZ CSS variables - one small framework file covers them all. Nothing is generated or compiled, no post meta.
- * Version: 1.1.1
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Author: VARZ team, the ExS team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'VARZ_BUILDER_VERSION', '1.1.1' );
+define( 'VARZ_BUILDER_VERSION', '1.2.0' );
 define( 'VARZ_BUILDER_FILE', __FILE__ );
 define( 'VARZ_BUILDER_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VARZ_BUILDER_URL', plugin_dir_url( __FILE__ ) );
@@ -98,6 +98,9 @@ if ( $varz_builder_rest ) {
 // the page inside the builder iframe (?varz_builder_canvas=ID with its nonce - checked in canvas.php, which does
 // nothing on any other request)
 require VARZ_BUILDER_DIR . 'includes/canvas.php';
+// the Library (sections, pages, patterns): its REST route and the previews' document (?varz_builder_library=1
+// with its nonce) - the definitions load only when asked for
+require VARZ_BUILDER_DIR . 'includes/library.php';
 // theme settings export / import / reset (Customizer, with the VARZ theme): the Customizer - its screen and its
 // preview - and the REST route for images; $wp_customize exists from plugins_loaded on.
 if ( $varz_builder_admin || $varz_builder_rest ) {

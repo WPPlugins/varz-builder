@@ -136,12 +136,19 @@ function varz_builder_form_submit( WP_REST_Request $request ) {
 }
 
 /**
- * Front end: the small form script only where a form is shown.
+ * Front end: the small form script (and the sending spinner) once, when a form is printed - in post content,
+ * any block (widgets, synced patterns, popups, theme parts) or a classic widget. Printed in the footer, so a
+ * form anywhere on the page gets it; the next forms find it enqueued.
+ *
+ * @param string $html content being printed.
+ * @return string the same content.
  */
-add_action( 'wp_enqueue_scripts', function () {
-	if ( ! is_singular() || false === strpos( (string) get_post_field( 'post_content', get_queried_object_id() ), 'data-varz-form' ) ) {
-		return;
+function varz_builder_forms_enqueue( $html ) {
+	static $done = false;
+	if ( $done || is_admin() || ! is_string( $html ) || false === strpos( $html, 'data-varz-form' ) ) {
+		return $html;
 	}
+	$done = true;
 	wp_enqueue_script( 'varz-builder-forms', VARZ_BUILDER_URL . 'assets/js/forms.js', [], VARZ_BUILDER_VERSION, [ 'in_footer' => true, 'strategy' => 'defer' ] );
 	$settings = varz_builder_forms_settings();
 	wp_localize_script( 'varz-builder-forms', 'varzBuilderForms', [
@@ -150,7 +157,17 @@ add_action( 'wp_enqueue_scripts', function () {
 		// for forms without their own texts
 		'success'  => $settings['success'],
 		'error'    => $settings['error'],
+		'sending'  => __( 'Sending...', 'varz-builder' ),
 		// a checkbox group with data-varz-form-required and nothing checked
 		'required' => __( 'Please check at least one box.', 'varz-builder' ),
 	] );
-}, 20 );
+	// while sending (aria-busy): a spinner after the submit button's text - slower with reduced motion
+	wp_register_style( 'varz-builder-forms', false, [], VARZ_BUILDER_VERSION );
+	wp_enqueue_style( 'varz-builder-forms' );
+	wp_add_inline_style( 'varz-builder-forms', 'form[data-varz-form][aria-busy=true] [type=submit]{cursor:progress}form[data-varz-form][aria-busy=true] [type=submit]::after{content:"";display:inline-block;flex-shrink:0;width:1em;height:1em;margin-inline-start:.4em;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;box-sizing:border-box;animation:varz-form-spin .7s linear infinite}@keyframes varz-form-spin{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){form[data-varz-form][aria-busy=true] [type=submit]::after{animation-duration:2s}}' );
+	return $html;
+}
+add_filter( 'render_block', 'varz_builder_forms_enqueue', 99 );
+foreach ( [ 'the_content', 'widget_text', 'widget_block_content' ] as $varz_builder_hook ) {
+	add_filter( $varz_builder_hook, 'varz_builder_forms_enqueue', 99 );
+}

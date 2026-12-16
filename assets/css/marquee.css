@@ -2,22 +2,37 @@
  * VARZ Builder - Logo strip, scrolling (library element): added only to pages that use .varz-marquee.
  * The track holds the logos twice (the second copy aria-hidden) and moves by half its width, so the loop is
  * seamless. Paused on hover and focus, and by the "Pause animation" checkbox under it (keyboard users: moving
- * content needs a way to stop it - WCAG 2.2.2; CSS only, :has()). With prefers-reduced-motion: a still,
- * wrapped row of the first copy, no checkbox.
+ * content needs a way to stop it - WCAG 2.2.2; CSS only, :has()). With prefers-reduced-motion: a still row of
+ * the first copy that the visitor scrolls sideways when it is wider than the screen (centered when it fits),
+ * no checkbox.
  */
+/* still (reduced motion): one line, scrolled by the visitor - .varz-marquee twice beats the inline --of:hidden */
+.varz-marquee.varz-marquee {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+}
 .varz-marquee-track {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
+	width: max-content;
+	margin-inline: auto;
+	padding-inline: var(--vz-edge, 20px);
+}
+.varz-marquee-track > * {
+	flex-wrap: nowrap;
 }
 .varz-marquee-track > [aria-hidden="true"],
 .varz-marquee .varz-marquee-pause {
 	display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+	.varz-marquee.varz-marquee {
+		overflow: hidden;
+	}
 	.varz-marquee-track {
-		flex-wrap: nowrap;
-		width: max-content;
+		margin-inline: 0;
+		padding-inline: 0;
 		animation: varz-marquee var(--marquee-duration, 30s) linear infinite;
 	}
 	.varz-marquee-track > * {
@@ -42,7 +57,8 @@
 		gap: 6px;
 		margin-top: 12px;
 		font-size: 13px;
-		color: var(--vz-c-muted);
+		color: inherit;
+		opacity: .75;
 		cursor: pointer;
 	}
 	.varz-marquee-pause input {

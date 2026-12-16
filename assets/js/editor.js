@@ -625,6 +625,7 @@
 
 	function afterChange() {
 		updateTopbar();
+		updateEmptyLibrary();
 		scheduleTree();
 		hydratePosts();
 	}
@@ -763,6 +764,7 @@
 		S.hIndex = 0;
 		S.savedHtml = S.history[ 0 ].html;
 		updateTopbar();
+		updateEmptyLibrary();
 		renderTree();
 		renderPanels();
 		hydratePosts();
@@ -1782,6 +1784,7 @@
 		}
 		S.hovered = null;
 		updateTopbar();
+		updateEmptyLibrary();
 		toast( S.preview ? __( 'Preview mode: interactions work, editing is paused (P to exit)', 'varz-builder' ) : __( 'Edit mode', 'varz-builder' ) );
 	}
 
@@ -1916,6 +1919,12 @@
 		var panel = $( '#vzb-panel-add' );
 		var search = h( 'input', { type: 'search', class: 'vzb-search', placeholder: __( 'Search elements…', 'varz-builder' ), 'aria-label': __( 'Search elements', 'varz-builder' ) } );
 		var list = h( 'div' );
+		// the Library window (assets/js/library-window.js): sections, pages, patterns with live previews
+		if ( cfg.library && VZB.libraryWindow ) {
+			panel.append( h( 'button', { type: 'button', class: 'vzb-btn vzb-lib-open', 'aria-haspopup': 'dialog', onclick: function () {
+				openLibrary();
+			} }, [ VZB.icon( 'stacks' ), h( 'span', null, __( 'Library', 'varz-builder' ) ), h( 'small', null, __( 'Sections, pages, patterns', 'varz-builder' ) ) ] ) );
+		}
 		panel.append( h( 'div', { class: 'vzb-search-wrap' }, [ VZB.icon( 'search' ), search ] ), list, h( 'p', { class: 'vzb-help' }, __( 'Click to insert after the selected element (or into an empty container), or drag onto the page. Right click an element on the page → "Save as template" to reuse it.', 'varz-builder' ) ) );
 
 		function tile( item ) {
@@ -1971,6 +1980,67 @@
 		search.addEventListener( 'input', S.drawAdd );
 		S.drawAdd();
 		loadTemplates();
+	}
+
+	/* ---------- Library window: what it inserts goes the way of the Add panel's items (insertHtml: ids) ---------- */
+
+	/** the page's top level element that holds el (sections go next to it, never into a card) */
+	function topLevel( el ) {
+		while ( el && el.parentElement && el.parentElement !== S.root ) {
+			el = el.parentElement;
+		}
+		return el && el.parentElement === S.root ? el : null;
+	}
+
+	function openLibrary() {
+		if ( ! S.root || ! VZB.libraryWindow ) {
+			return;
+		}
+		if ( S.preview ) {
+			togglePreview();
+		}
+		VZB.libraryWindow.open( {
+			config: cfg.library,
+			restRoot: cfg.restRoot,
+			nonce: cfg.nonce,
+			toast: toast,
+			isEmpty: function () {
+				return ! S.root.children.length;
+			},
+			// a section: after the top level element of the selection, else at the end of the page
+			insertSection: function ( html ) {
+				var top = S.selected && inRoot( S.selected ) ? topLevel( S.selected ) : null;
+				insertHtml( html, top || S.root, top ? 'after' : 'inside' );
+			},
+			// a page: at the end, or instead of everything (one undo step either way)
+			insertPage: function ( html, replace ) {
+				if ( replace ) {
+					select( null );
+					S.root.textContent = '';
+				}
+				insertHtml( html, S.root, 'inside' );
+				if ( replace ) {
+					S.win.scrollTo( 0, 0 );
+				}
+			},
+			// a pattern: like an Add panel item (after the selected element or into an empty container)
+			insertPattern: function ( html ) {
+				insertItem( { html: html } );
+			},
+		} );
+	}
+
+	/** "Add from library" over an empty page */
+	function updateEmptyLibrary() {
+		var btn = $( '#vzb-empty-lib' );
+		if ( ! cfg.library || ! VZB.libraryWindow || ! S.root ) {
+			return;
+		}
+		if ( ! btn ) {
+			btn = h( 'button', { type: 'button', id: 'vzb-empty-lib', class: 'vzb-btn vzb-btn-primary vzb-empty-lib', 'aria-haspopup': 'dialog', onclick: openLibrary }, [ VZB.icon( 'stacks' ), h( 'span', null, __( 'Add from library', 'varz-builder' ) ) ] );
+			$( '#vzb-stage' ).append( btn );
+		}
+		btn.hidden = !! S.root.children.length || !! S.preview;
 	}
 
 	/* ---------- templates = core reusable patterns (wp_block, not synced, "VARZ" category) ---------- */

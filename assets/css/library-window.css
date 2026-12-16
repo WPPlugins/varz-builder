@@ -1,0 +1,291 @@
+/* VARZ Builder - Library window (assets/js/library-window.js): the editor's dialog, large; colors from the
+   VARZ tokens like the rest of the editor (light / dark). */
+
+.vzb-dialog.vzb-lib {
+	width: calc(100% - 48px);
+	max-width: 1500px;
+	height: calc(100% - 48px);
+	max-height: none;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.vzb-lib-head {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 8px 0 8px 16px;
+	border-bottom: 1px solid var(--vz-c-border);
+}
+
+.vzb-lib-head h5 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 15px;
+	color: var(--vz-c-dark);
+}
+
+.vzb-lib-tabs {
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	border-radius: 8px;
+	background: var(--vz-c-bg);
+}
+
+.vzb-lib-tabs button {
+	padding: 6px 14px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--vz-c-font);
+	cursor: pointer;
+}
+
+.vzb-lib-tabs button:hover {
+	color: var(--vz-c-dark);
+}
+
+.vzb-lib-tabs button[aria-selected="true"] {
+	background: var(--vz-c-light);
+	color: var(--vz-c-dark);
+	font-weight: 600;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+}
+
+.vzb-lib-search {
+	flex: 0 1 320px;
+	margin: 0 0 0 auto;
+}
+
+.vzb-lib-body {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.vzb-lib-cats {
+	overflow-y: auto;
+	padding: 12px 8px;
+	border-right: 1px solid var(--vz-c-border);
+}
+
+.vzb-lib-cats[hidden] + .vzb-lib-view {
+	grid-column: 1 / -1;
+}
+
+.vzb-lib-cats button {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 7px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--vz-c-font);
+	text-align: start;
+	cursor: pointer;
+}
+
+.vzb-lib-cats button:hover {
+	background: var(--vz-c-bg);
+	color: var(--vz-c-dark);
+}
+
+.vzb-lib-cats button[aria-pressed="true"] {
+	background: var(--vz-c-bg);
+	color: var(--vz-c-dark);
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 var(--vz-c-accent);
+}
+
+.vzb-lib-cats small {
+	color: var(--vz-c-muted);
+	font-weight: 400;
+}
+
+.vzb-lib-view {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--vz-c-bg);
+}
+
+.vzb-lib-status:empty {
+	display: none;
+}
+
+.vzb-lib-status {
+	margin: 0;
+	padding: 8px 16px;
+	color: var(--vz-c-muted);
+}
+
+.vzb-lib-grids {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* the frames are laid out wide and scaled into the box (library-window.js: fitGrid, fitDetail) */
+.vzb-lib-frame,
+.vzb-lib-stage {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+}
+
+.vzb-lib iframe {
+	display: block;
+	max-width: none;
+	border: 0;
+	transform-origin: 0 0;
+	background: transparent;
+}
+
+.vzb-lib-detail {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.vzb-lib-bar {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--vz-c-border);
+	background: var(--vz-c-light);
+}
+
+.vzb-lib-back .vzb-i {
+	transform: rotate(180deg);
+}
+
+.vzb-lib-detail-title {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	font-size: 14px;
+	color: var(--vz-c-dark);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.vzb-lib-devices {
+	display: flex;
+	gap: 2px;
+}
+
+.vzb-lib-devices [aria-pressed="true"] {
+	background: var(--vz-c-bg);
+	color: var(--vz-c-accent);
+}
+
+.vzb-lib-stage {
+	position: relative;
+	flex: 1;
+	padding-top: 8px;
+}
+
+.vzb-lib-stage iframe {
+	box-shadow: 0 10px 40px rgba(0, 0, 0, .3);
+	background: #fff;
+}
+
+/* replace or add: a small question over the window */
+.vzb-lib-ask {
+	position: absolute;
+	right: 16px;
+	bottom: 16px;
+	z-index: 2;
+	max-width: 520px;
+	border: 1px solid var(--vz-c-border);
+	border-radius: 8px;
+	background: var(--vz-c-light);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
+}
+
+.vzb-lib-ask p {
+	margin: 0;
+	padding: 16px 16px 0;
+	color: var(--vz-c-dark);
+}
+
+.vzb-lib-ask .vzb-dialog-foot {
+	border-top: 0;
+	gap: 8px;
+}
+
+/* the Add panel's button and the one over an empty page */
+.vzb-lib-open {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	column-gap: 10px;
+	width: 100%;
+	margin: 0 0 10px;
+	padding: 10px 12px;
+	text-align: start;
+}
+
+.vzb-lib-open .vzb-i {
+	grid-row: span 2;
+	width: 24px;
+	height: 24px;
+	color: var(--vz-c-accent);
+}
+
+.vzb-lib-open span {
+	font-weight: 600;
+}
+
+.vzb-lib-open small {
+	color: var(--vz-c-muted);
+}
+
+.vzb-empty-lib {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: 5;
+	transform: translate(-50%, -50%);
+	padding: 12px 22px;
+	box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+}
+
+@media (max-width: 900px) {
+	.vzb-lib-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.vzb-lib-cats {
+		display: flex;
+		gap: 4px;
+		overflow-x: auto;
+		padding: 8px;
+		border-right: 0;
+		border-bottom: 1px solid var(--vz-c-border);
+	}
+
+	.vzb-lib-cats button {
+		width: auto;
+		white-space: nowrap;
+	}
+
+	.vzb-lib-search {
+		display: none;
+	}
+}
