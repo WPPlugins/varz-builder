@@ -75,10 +75,17 @@ VZB.libraryWindow = ( function () {
 		}
 		if ( ! loading ) {
 			loading = fetch( api.config.url, { credentials: 'same-origin', headers: { 'X-WP-Nonce': api.nonce } } ).then( function ( res ) {
-				return res.json().then( function ( json ) {
+				return res.text().then( function ( text ) {
+					// the standalone builder: its files' addresses absolute (a downloaded page keeps its images)
+					if ( api.config.base ) {
+						text = text.split( '"assets/img/library/' ).join( '"' + api.config.base + 'assets/img/library/' );
+					}
+					var json = JSON.parse( text );
 					if ( ! res.ok ) {
 						throw new Error( ( json && json.message ) || sprintf( /* translators: %s: HTTP status code */ __( 'Request failed (%s)', 'varz-builder' ), res.status ) );
 					}
+					// the standalone builder's library.json has no patterns: they come with its config
+					json.patterns = json.patterns || api.config.patterns || [];
 					data = json;
 					return data;
 				} );

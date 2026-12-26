@@ -144,6 +144,9 @@ function varz_builder_enqueue_editor_assets( WP_Post $post ): void {
 			'preview' => varz_builder_library_preview_url(),
 		],
 		'icons'        => varz_builder_editor_icons(),
+		// "Add your own icon" under the icon pickers: the theme's Customizer > Icons with the VARZ theme, else
+		// VARZ > Settings - only for users who can open it
+		'iconsAddUrl'  => varz_builder_icons_add_url(),
 		// forms: the recipients' keys and names only (addresses stay on the server)
 		'formRecipients' => array_map( fn( $r ) => [ 'key' => $r['key'], 'label' => $r['label'] ? $r['label'] : $r['key'] ], varz_builder_forms_settings()['recipients'] ),
 		'formsUrl'       => admin_url( 'admin.php?page=varz-builder' ),

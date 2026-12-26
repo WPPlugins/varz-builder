@@ -235,6 +235,14 @@ function varz_builder_component_scripts( $html ) {
 	if ( function_exists( 'varz_builder_canvas_post_id' ) && varz_builder_canvas_post_id() ) {
 		return $html;
 	}
+	// content read before the theme enqueued its scripts (an SEO plugin making the page description, a block theme's
+	// template): registering now would put the plugin's copy of the framework in place of the VARZ theme's - after it
+	if ( varz_builder_theme_has_varz() && ! is_admin() && ! did_action( 'wp_enqueue_scripts' ) ) {
+		add_action( 'wp_enqueue_scripts', function () use ( $html ) {
+			varz_builder_component_scripts( $html );
+		}, 21 );
+		return $html;
+	}
 	varz_builder_register_varz_assets();
 	foreach ( varz_builder_component_assets() as $marker => $assets ) {
 		if ( varz_builder_markup_uses( (string) $html, $marker ) ) {

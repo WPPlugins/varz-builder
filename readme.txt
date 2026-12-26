@@ -4,7 +4,7 @@ Tags: page builder, visual editor, css framework, varz
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -105,6 +105,11 @@ The plugin connects to these services only when a user acts on the matching feat
 6. VARZ blocks in the block editor with their own style panel - and the full builder one click away.
 
 == Changelog ==
+
+= 1.2.1 =
+* Fixed: with the VARZ theme and an SEO plugin (Rank Math), the Shop page loaded the plugin's copy of the VARZ framework instead of the theme's.
+* Fixed: opening or closing a dropdown or panel inside a sticky or fixed element no longer scrolls the page.
+* **New: "Add your own icon" link** under the icon list of buttons and Icon elements. It opens Customizer > Icons with the VARZ theme, or the Custom icons list in VARZ > Settings with other themes, in a new tab - your own icons then appear in the same list.
 
 = 1.2.0 =
 * **New: Library window** in the builder - open it with the **Library** button at the top of the Add panel, or **Add from library** on an empty page. Three tabs: **Sections**, **Pages** and **Patterns**, with categories and search. Every item is a live preview of its real markup in your site's own styles (theme, colors, fonts, dark scheme); click one for a large preview at Desktop, Tablet or Phone width, then **Insert** - or double-click to insert at once. Keyboard usable, Esc closes.

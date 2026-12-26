@@ -3445,7 +3445,12 @@
 		var search = h( 'input', { type: 'search', placeholder: __( 'Search icons', 'varz-builder' ), 'aria-label': __( 'Search icons', 'varz-builder' ), autocomplete: 'off', oninput: function ( e ) {
 			fill( e.target.value );
 		} } );
-		return [ h( 'div', { class: 'vzb-field' }, [ h( 'div', { class: 'vzb-input' }, search ) ] ), grid ];
+		var out = [ h( 'div', { class: 'vzb-field' }, [ h( 'div', { class: 'vzb-input' }, search ) ] ), grid ];
+		// where own icons are added (a new tab - leaving would drop unsaved changes); none in the standalone builder
+		if ( cfg.iconsAddUrl ) {
+			out.push( h( 'p', { class: 'vzb-help' }, h( 'a', { href: cfg.iconsAddUrl, target: '_blank', rel: 'noopener' }, __( 'Add your own icon', 'varz-builder' ) + ' \u2197' ) ) );
+		}
+		return out;
 	}
 
 	/** The icon picker, the screen reader name and the looks of an Icon element. */

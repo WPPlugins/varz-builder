@@ -275,7 +275,7 @@ function varz_builder_custom_icons_field(): void {
 	$i        = 0;
 	?>
 	<?php wp_enqueue_script( 'varz-builder-settings-page', VARZ_BUILDER_URL . 'assets/js/settings-page.js', [], VARZ_BUILDER_VERSION, true ); ?>
-	<fieldset class="varz-custom-icons" style="margin-top:16px;max-width:760px;" data-varz-rows=".varz-custom-icon" data-varz-next="<?php echo (int) ( count( $rows ) ); ?>">
+	<fieldset id="varz-custom-icons" class="varz-custom-icons" style="margin-top:16px;max-width:760px;" data-varz-rows=".varz-custom-icon" data-varz-next="<?php echo (int) ( count( $rows ) ); ?>">
 		<legend style="font-weight:600;margin-bottom:6px;"><?php esc_html_e( 'Custom icons', 'varz-builder' ); ?></legend>
 		<p class="description" style="margin-bottom:10px;"><?php esc_html_e( 'Paste the SVG code of an icon (e.g. from your designer, an icon site or a brand kit) and give it a name - it is added to the icon list. Only plain shapes are kept: scripts, styles, links, images and text are removed. Outline icons (fill="none") keep their lines, others are filled with the text color. A name of a built-in icon replaces it. To remove an icon, clear its code.', 'varz-builder' ); ?></p>
 		<div class="varz-custom-icon-rows">

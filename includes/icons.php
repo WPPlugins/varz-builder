@@ -470,3 +470,14 @@ function varz_builder_editor_icons(): array {
 	}
 	return $out;
 }
+
+/**
+ * Where users add their own icons: Customizer > Icons with the VARZ theme (its list feeds the builder), else the
+ * Custom icons list in VARZ > Settings. Empty when the current user cannot open that screen.
+ */
+function varz_builder_icons_add_url(): string {
+	if ( function_exists( 'varz_custom_icons' ) ) {
+		return current_user_can( 'customize' ) ? admin_url( 'customize.php?autofocus[section]=varz_icons' ) : '';
+	}
+	return current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=varz-builder#varz-custom-icons' ) : '';
+}
